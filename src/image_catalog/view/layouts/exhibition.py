@@ -37,7 +37,7 @@ from image_catalog.view.model import (
     Stream,
     Viewer,
 )
-from image_catalog.view.parts import count, picture_html
+from image_catalog.view.parts import count, full_size, picture_html
 
 ROOM = 6  # how many works a room on a home page shows, at most
 HOME_HEIGHT = 240  # pixels: how tall the works in a home page's rooms are, or a listing's
@@ -245,7 +245,7 @@ def _label(site: Site, viewer: Viewer) -> str:
                      f"{escape(viewer.walk.up.label)}</a>"))
     rows.extend((name, escape(value)) for name, value in viewer.info)
     out.append(_facts(tuple(rows)))
-    full = (f'<a class="go" href="{escape(viewer.picture.full)}">Full size</a>'
+    full = (f'<a class="go" href="{escape(full_size(viewer.picture))}">Full size</a>'
             if viewer.picture is not None else "")
     if viewer.actions or full:
         out.append(f'<div class="label-actions">{viewer.actions}{full}</div>')

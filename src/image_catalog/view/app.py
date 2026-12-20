@@ -3,8 +3,9 @@ or redirect.
 
 A catalogue's application says which URL paths it answers (`routes`), scanning the
 catalogue afresh for every request, so only what its scan found can be served, plus the
-viewer's own static files. The chosen palette, layout and mode live in cookies, so they
-apply on every page and survive restarts. A favorite.txt is the only file the viewer ever changes.
+viewer's own static files and the HDR copies its settings' command made (hdr.py). The
+chosen palette, layout and mode live in cookies, so they apply on every page and survive
+restarts. A favorite.txt is the only file the viewer ever changes.
 """
 
 from __future__ import annotations
@@ -14,10 +15,12 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import Lock
 
+from image_catalog import settings
 from image_catalog.catalog import Catalog
 from image_catalog.layout import FAVORITE_FILE
 from image_catalog.view import assets
 from image_catalog.view.frame import LAYOUT_PATH, MODE_PATH, PALETTE_PATH, document
+from image_catalog.view.hdr import Copies, shown_path
 from image_catalog.view.layouts import DEFAULT, find_layout
 from image_catalog.view.model import Page
 from image_catalog.view.parts import FAVORITE_PATH
@@ -64,6 +67,10 @@ class App(ABC):
     @abstractmethod
     def error_page(self, status: int, message: str) -> Page:
         """The page that says what went wrong."""
+
+    def copies(self) -> Copies:
+        """The HDR copies the pages show, as the catalogue's settings say now."""
+        return Copies(self.root, settings.load(self.root, self.catalog).hdr)
 
     def handle(self, request: Request) -> Response:
         if request.method == "POST" and request.path == PALETTE_PATH:
@@ -147,6 +154,15 @@ def bind[**P](render: Callable[P, Page | Response], *args: P.args,
               **kwargs: P.kwargs) -> Route:
     """A route that calls `render` with these arguments, bound now (not when called)."""
     return lambda: render(*args, **kwargs)
+
+
+def add_image(table: dict[str, Route], root: Path, image: Path,
+              copies: Copies | None = None) -> None:
+    """Serve a kept image at its own path, and its HDR copy, if it has one, beside it
+    (hdr.shown_path), unless a file is served there already."""
+    table[link_path(root, image)] = bind(file_response, image)
+    if copies is not None and (copy := copies.copy(image)) is not None:
+        table.setdefault(link_path(root, shown_path(image, copy)), bind(file_response, copy))
 
 
 def file_response(path: Path) -> Response:

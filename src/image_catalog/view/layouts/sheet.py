@@ -43,7 +43,7 @@ from image_catalog.view.model import (
     Version,
     Viewer,
 )
-from image_catalog.view.parts import count, picture_html, shape, size_label
+from image_catalog.view.parts import count, full_size, picture_html, shape, size_label
 
 FRAME_SIZES = "(max-width: 700px) 50vw, 380px"  # how wide a frame's picture is at most (L)
 TABLE_THUMB = 48  # pixels: how tall a table row's picture is
@@ -481,7 +481,7 @@ def _card(version: Version) -> str:
                               f'{icon("star", 14, css="star", filled=True)}Favorite</span>'
                               if favorite else "")
     if picture is not None:
-        mat = (f'<a class="mat" href="{escape(picture.full)}" title="Open full size">'
+        mat = (f'<a class="mat" href="{escape(full_size(picture))}" title="Open full size">'
                f'{picture_html(picture, sizes="(max-width: 700px) 100vw, 420px")}</a>')
     else:
         mat = f'<span class="mat">{initial(version.name)}</span>'

@@ -29,7 +29,7 @@ A gallery holds images the user makes from their own ideas, grouped into collect
 │               └── <name>-v01.prompt.md
 ├── _incoming/images/               # images waiting to be imported
 ├── _originals/                     # originals of images the tools stored in another format
-├── _cache/                         # web copies and thumbnails made by gallery export
+├── _cache/                         # copies made by gallery export and gallery hdr
 └── _rejected/                      # rejected images and their prompts
 ```
 

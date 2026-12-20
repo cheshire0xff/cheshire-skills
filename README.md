@@ -212,6 +212,19 @@ The PNG is kept in `_originals/`, under the stored image's path, such as `_origi
 
 AVIF images also work as reference pictures: Codex gets a PNG copy, with the same pixels, and the manual page shows one.
 
+### HDR copies
+
+The viewers can show an image brighter on an HDR screen, through an HDR copy, such as an Ultra HDR JPEG, that a tool of your choice makes from it. Name the tool's command in the settings file:
+
+```toml
+[hdr]
+command = ["sdr-to-hdr", "--folder", "{output_folder}", "{input}"]
+```
+
+Then run `book-library hdr` in your library folder (or `gallery hdr` in your gallery). It runs the command once for each image, without a shell: `{input}` becomes the image's path and `{output_folder}` an empty folder, where the tool writes one image at the image's size, or nothing for an image that needs no copy, such as one that is already HDR. The copies are kept in `_cache/`, which has its own `.gitignore`, named after the image's content and the command, so running it again makes only the missing ones, and a changed image or command gets a copy of its own. Animated images, images with transparent pixels and images turned by their EXIF orientation are skipped, since a tool may get them wrong.
+
+`book-view` and `gallery view` then show an image's copy on the image's own page and through its Full size links; grids and thumbnails show the stored image. A browser or screen without HDR shows an Ultra HDR JPEG's SDR base image. The viewers only look for copies, never make one, and `gallery export` never publishes them. Without `[hdr]`, nothing changes.
+
 A library can also have an `AGENTS.md` in its root, with its owner's own rules for it, such as how it is backed up. The skills read it before any other library work.
 
 ## Gallery
@@ -233,14 +246,14 @@ Create your gallery: an empty folder with `gallery/` and `_incoming/images/` ins
 ├── _incoming/images/           # images waiting to be imported
 ├── _originals/                 # originals of images stored in another format
 ├── _rejected/                  # rejected images and their prompts
-└── _cache/                     # web copies and thumbnails made by gallery export
+└── _cache/                     # copies made by gallery export and gallery hdr; not in Git
 ```
 
 Ask for an image *for the gallery*: **`/gallery:gallery Make a dragon asleep on a hoard of glass for my gallery.`** Only requests that mention the gallery go into it. "Make me a dragon" makes an image with `image-making` and saves it in your Pictures folder; if you like it, ask **`/gallery:gallery Put that dragon in the gallery.`** The agent copies it in, and leaves your file where it is. You can also save an idea to make later.
 
 The agent puts the image in the collection you name, or the one that fits best, and says which. Its prompt sidecar keeps your idea apart from the agent's own creative choices, so you can see what came from you. The image is made as for the library: through the page, with Codex, or several at once to choose from, and the `skimpy` keyword works with the same limits (adult women only, never explicit). When you make an image of a recurring character or place your favorite, the agent offers to write its look into the subject's `description.md`, so later images match. A world's `description.md` says how the world looks.
 
-`gallery view` shows the gallery in your browser, at `http://127.0.0.1:8766/`, in the same layouts, palettes and modes as `book-view`: the newest images, going by the day each prompt was prepared, the collections, each subject's images with their prompts, and a page for each image. `--rejected` adds the rejected images, as in `book-view`. `gallery check` reports what the tools can't use, as `book-library check` does for a library, and a `gallery.toml` works as `library.toml` does.
+`gallery view` shows the gallery in your browser, at `http://127.0.0.1:8766/`, in the same layouts, palettes and modes as `book-view`: the newest images, going by the day each prompt was prepared, the collections, each subject's images with their prompts, and a page for each image. `--rejected` adds the rejected images, as in `book-view`. `gallery check` reports what the tools can't use, as `book-library check` does for a library, and a `gallery.toml` works as `library.toml` does, [HDR copies](#hdr-copies) included: `gallery hdr` makes them.
 
 `gallery export <folder>` writes the gallery as a static website, with the same pages as `gallery view`, for any web host, such as GitHub Pages. It has the kept images with their prompts and the descriptions, but no rejected images, nothing waiting, and no buttons or palette menu. Every page is there in each layout, in a folder of its own (`wall/`, `exhibition/`, `cinema/`, `sheet/`), and the layout switch links to the same page in the others; `--layout` picks the layout of the site's address (Wall unless given). `--palette` picks its colors, light or dark as the visitor's system says (Cinema always dark). A PNG is shown through a WebP web copy, other images as they are, and every image gets a WebP thumbnail; both are cached in `_cache/`, so the next export encodes only new images. Links are relative, so the site works under any path. Exporting again into the same folder updates it: it rewrites only what changed and removes only files it wrote before, and it never touches other files, such as `.git`. If your gallery's `AGENTS.md` says how to publish it, the agent follows that.
 
@@ -292,6 +305,7 @@ Your library (your own folder, not part of this repository):
 ├── _incoming/
 │   ├── epubs/                  # EPUBs waiting to be imported
 │   └── images/                 # generated images waiting to be imported
+├── _cache/                     # HDR copies made by book-library hdr; not in Git
 ├── _originals/                 # originals of images stored in another format; not in Git
 ├── _rejected/                  # rejected images and their prompts; not in Git
 └── books/                      # organized library; created as needed

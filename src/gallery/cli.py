@@ -4,8 +4,9 @@ check walks the gallery and reports, one line each, what the tools and skills ca
 as it is, with its path and what to do about it, grouped by collection. sidecar new
 creates a prompt sidecar for the gallery skill; sidecar check, make, import and reject
 work as in every catalogue (image_catalog.cli). view serves the gallery's pages in the
-user's browser, on this computer only. export writes the same pages as a static website,
-without the rejected images or anything waiting.
+user's browser, on this computer only, and hdr makes the HDR copies of the images that
+view shows. export writes the same pages as a static website, without the rejected images,
+anything waiting, or the HDR copies.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from gallery.app import App
 from gallery.catalog import CONTENT, GALLERY, Keyword
 from gallery.check import RULES, check_gallery
 from gallery.export import export
+from gallery.scan import scan
 from gallery.sidecars import NewSidecar, create
 from image_catalog import check
 from image_catalog.check import Severity
@@ -27,15 +29,18 @@ from image_catalog.cli import (
     FORMATTER,
     Program,
     SidecarCommand,
+    add_hdr_parser,
     add_sidecar_commands,
     add_sidecar_parser,
     paragraphs,
+    run_hdr,
     run_sidecar,
     shown,
     utf8_streams,
 )
 from image_catalog.errors import CatalogError
-from image_catalog.view.export import CACHE, MANIFEST, Summary
+from image_catalog.layout import CACHE
+from image_catalog.view.export import MANIFEST, Summary
 from image_catalog.view.layouts import BUILT, DEFAULT, Layout
 from image_catalog.view.parts import count
 from image_catalog.view.server import open_server, port_number, serve
@@ -76,7 +81,8 @@ EXPORT_EPILOG = paragraphs(
     f"image gets a WebP thumbnail. Web copies and thumbnails are cached in {CACHE}/, so an "
     "export encodes only new images.",
     "never published: rejected images, anything in _incoming/ or _originals/, prompts "
-    "waiting for an image, and the favorite buttons and palette menu. The site has one "
+    f"waiting for an image, the HDR copies in {CACHE}/ that gallery view shows, and the "
+    "favorite buttons and palette menu. The site has one "
     "palette, light or dark as the visitor's system says (Cinema is always dark).",
     "Each layout's pages are in a folder of their own, such as wall/, and each page's "
     "layout switch links to the same page in the others; the root page is the home page of "
@@ -97,6 +103,7 @@ class Command(StrEnum):
     CHECK = "check"
     SIDECAR = "sidecar"
     VIEW = "view"
+    HDR = "hdr"
     EXPORT = "export"
 
 
@@ -158,6 +165,8 @@ def build_parser() -> argparse.ArgumentParser:
     view.add_argument("--no-browser", action="store_true",
                       help="only print the address; don't open a browser")
 
+    add_hdr_parser(sub, PROGRAM, "gallery view")
+
     export_parser = sub.add_parser(
         Command.EXPORT, help="write the gallery as a static website",
         description="Write the gallery's pages, images and thumbnails into FOLDER, as a "
@@ -211,6 +220,11 @@ def _view(args: argparse.Namespace) -> int:
     return 0
 
 
+def _images(root: Path) -> list[Path]:
+    """The gallery's kept images, for gallery hdr."""
+    return [image.path for _, subject in scan(root).subjects() for image in subject.images]
+
+
 def _export(args: argparse.Namespace) -> int:
     palette = find_palette(args.palette)
     if palette is None:  # argparse's choices already refuse it
@@ -240,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_sidecar(args, GALLERY, _new)
     if args.command == Command.VIEW:
         return _view(args)
+    if args.command == Command.HDR:
+        return run_hdr(args, PROGRAM, _images)
     if args.command == Command.EXPORT:
         return _export(args)
     return _check(args)

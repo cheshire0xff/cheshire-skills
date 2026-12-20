@@ -1,8 +1,9 @@
 """The book-view application: the library's pages, on image_catalog's viewer.
 
 The library is scanned afresh for every request, and only what the scan found can be
-served (see scan.py), plus the viewer's own static files. An entity's favorite.txt is the
-only file the viewer ever changes.
+served (see scan.py), plus the viewer's own static files and the HDR copies of its images
+(image_catalog.view.hdr). An entity's favorite.txt is the only file the viewer ever
+changes.
 """
 
 from __future__ import annotations
@@ -14,8 +15,10 @@ from book_companion.core.sidecar import LIBRARY
 from book_companion.view import pages
 from book_companion.view.scan import Library, scan
 from image_catalog.view import app, rejected
-from image_catalog.view.app import Route, bind, file_response
+from image_catalog.view.app import Route, add_image, bind, file_response
+from image_catalog.view.hdr import Copies
 from image_catalog.view.model import Page
+from image_catalog.view.parts import View
 from image_catalog.view.scan import Image, link_path
 
 PROGRAM = "book-view"
@@ -27,7 +30,9 @@ class App(app.App):
         super().__init__(root, LIBRARY, PROGRAM, rejected)
 
     def routes(self) -> dict[str, Route]:
-        return routes(scan(self.root, self.rejected))
+        library, copies = scan(self.root, self.rejected), self.copies()
+        library.view = View(hdr=copies.shown)
+        return routes(library, copies)
 
     def kept_images(self) -> Iterator[tuple[Path, str | None, Image]]:
         for series in scan(self.root).series:
@@ -39,9 +44,10 @@ class App(app.App):
         return pages.error_page(status, message)
 
 
-def routes(library: Library) -> dict[str, Route]:
+def routes(library: Library, copies: Copies | None = None) -> dict[str, Route]:
     """Every library URL path the viewer answers, each with what renders it. Each picture
-    has a page of its own beside its file, at <entry>/pics/<stem>/."""
+    has a page of its own beside its file, at <entry>/pics/<stem>/, and its HDR copy, among
+    `copies`, is served beside it too."""
     root = library.root
     table: dict[str, Route] = {"/": lambda: pages.index_page(library)}
     for series in library.series:
@@ -58,7 +64,7 @@ def routes(library: Library) -> dict[str, Route]:
             table[link_path(root, entity.path, directory=True)] = bind(
                 pages.entity_page, library, series, entity)
             for image in entity.images:
-                table[link_path(root, image.path)] = bind(file_response, image.path)
+                add_image(table, root, image.path, copies)
                 table[link_path(root, image.path.with_suffix(""), directory=True)] = bind(
                     pages.picture_page, library, series, entity, image)
     if library.rejected is not None:

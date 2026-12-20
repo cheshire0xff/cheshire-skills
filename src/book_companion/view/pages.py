@@ -333,7 +333,7 @@ def _viewer_page(library: Library, series: Series, entity: Entity,
             "versions": parts.versions(root, LIBRARY, entity.images, entity.name,
                                        entity.favorite, image,
                                        lambda version: parts.page_url(root, version),
-                                       not_info=NOT_INFO),
+                                       library.view, NOT_INFO),
             "info": about.info, "prompt": about.prompt, "sections": about.sections,
             "sidecar": about.sidecar,
             "actions": parts.favorite_button(root, entity.favorite, image),
@@ -410,7 +410,8 @@ def _pictures(series: Series) -> int:
 
 def _picture(library: Library, entity: Entity, image: Image, title: str = "") -> Picture:
     alt = _name(entity, image) + (f": {title}" if title else "")
-    return parts.picture(library.root, image, alt, favorite=image.path.name == entity.favorite)
+    return parts.picture(library.root, image, alt, library.view,
+                         image.path.name == entity.favorite)
 
 
 def _entry_item(library: Library, entity: Entity, current: bool = False,

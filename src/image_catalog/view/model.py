@@ -40,6 +40,8 @@ class Picture:
     favorite: bool = False
     filename: str = ""  # its file's name in the catalogue
     file_size: int | None = None  # that file's size in bytes, if it could be read
+    # The URL of its HDR copy, which the live viewer shows large instead of `full`, if any
+    hdr: str | None = None
 
     @property
     def ratio(self) -> float:

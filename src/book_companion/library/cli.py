@@ -4,8 +4,9 @@ check walks the library and reports, one line each, what the tools and skills ca
 use as it is, with its path and what to do about it, grouped by series. sidecar new
 creates a prompt sidecar for book-images, sidecar check checks sidecars' form, sidecar
 make makes a sidecar's image, sidecar import moves an image into its sidecar's pics/, and
-sidecar reject keeps a rejected image and its sidecar in _rejected/. All but check and
-sidecar new work as in every catalogue (image_catalog.cli).
+sidecar reject keeps a rejected image and its sidecar in _rejected/. hdr makes the HDR
+copies of the images that book-view shows. All but check and sidecar new work as in every
+catalogue (image_catalog.cli).
 """
 
 from __future__ import annotations
@@ -21,13 +22,16 @@ from book_companion.core.sidecar import LIBRARY, Keyword
 from book_companion.library.check import check_library
 from book_companion.library.findings import RULES, Report, Severity
 from book_companion.library.sidecars import NewSidecar, create
+from book_companion.view.scan import scan
 from image_catalog import check
 from image_catalog.cli import (
     FORMATTER,
     Program,
     SidecarCommand,
+    add_hdr_parser,
     add_sidecar_commands,
     add_sidecar_parser,
+    run_hdr,
     run_sidecar,
     utf8_streams,
 )
@@ -79,6 +83,7 @@ def check_epilog() -> str:
 class Command(StrEnum):
     CHECK = "check"
     SIDECAR = "sidecar"
+    HDR = "hdr"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -123,6 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="a keyword the request used; give it once for each keyword "
                           "(default: Keywords says none)")
     add_sidecar_commands(actions, PROGRAM)
+    add_hdr_parser(sub, PROGRAM, "book-view")
     return parser
 
 
@@ -137,11 +143,19 @@ def _new(args: argparse.Namespace) -> Path:
     return create(args.entity, args.name, details)
 
 
+def _images(root: Path) -> list[Path]:
+    """The library's kept images, for book-library hdr."""
+    return [image.path for series in scan(root).series for entity in series.entities
+            for image in entity.images]
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_streams()
     args = build_parser().parse_args(argv)
     if args.command == Command.SIDECAR:
         return run_sidecar(args, LIBRARY, _new)
+    if args.command == Command.HDR:
+        return run_hdr(args, PROGRAM, _images)
     # abspath, not resolve(), as for book-search targets: it keeps mapped drives as given
     root = Path(os.path.abspath(args.library))
     try:
