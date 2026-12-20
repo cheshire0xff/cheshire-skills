@@ -47,6 +47,10 @@ def _same(path: Path) -> Path:
     return path
 
 
+def _none(path: Path) -> Path | None:
+    return None
+
+
 @dataclass(frozen=True)
 class View:
     """What differs between the live viewer and a static export of it: whether pages have
@@ -57,6 +61,8 @@ class View:
     full: Callable[[Path], Path] = _same  # the file shown at full size, in the catalogue
     thumb: Callable[[Path], Path] = _same  # the file shown as a thumbnail
     thumb_width: int | None = None  # how wide thumbnails are at most, if they are copies
+    # Where the image's HDR copy is served, if the live viewer has one (hdr.py)
+    hdr: Callable[[Path], Path | None] = _none
 
 
 LIVE = View()
@@ -79,8 +85,9 @@ def picture(root: Path, image: Image, alt: str, view: View = LIVE,
     thumb_width = None
     if thumb != full and view.thumb_width is not None and width is not None:
         thumb_width = min(view.thumb_width, width)
+    hdr = view.hdr(image.path)
     return Picture(full, thumb, alt, width, height, thumb_width, favorite, image.path.name,
-                   file_size(image.path))
+                   file_size(image.path), url(root, hdr) if hdr is not None else None)
 
 
 def file_size(path: Path) -> int | None:
@@ -119,8 +126,9 @@ def chosen(images: Iterable[Image], favorite: str | None) -> bool:
 def picture_html(shown: Picture, css: str = "", sizes: str = "100vw", small: bool = True,
                  lazy: bool = True) -> str:
     """An <img> of the picture with its size, so the page doesn't jump as it loads. A
-    `small` one loads the thumbnail, or the full file on screens that need it."""
-    attributes = [f'src="{escape(shown.thumb if small else shown.full)}"',
+    `small` one loads the thumbnail, or the full file on screens that need it; a large one
+    loads the HDR copy, if it has one."""
+    attributes = [f'src="{escape(shown.thumb if small else full_size(shown))}"',
                   f'alt="{escape(shown.alt)}"']
     if css:
         attributes.insert(0, f'class="{css}"')
@@ -132,6 +140,12 @@ def picture_html(shown: Picture, css: str = "", sizes: str = "100vw", small: boo
     if lazy:
         attributes.append('loading="lazy"')
     return f"<img {' '.join(attributes)}>"
+
+
+def full_size(shown: Picture) -> str:
+    """The URL that shows the picture large, and that its Full size links open: its HDR
+    copy, if it has one."""
+    return shown.hdr or shown.full
 
 
 def version_labels(images: Iterable[Image]) -> dict[Path, str]:

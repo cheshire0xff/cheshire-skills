@@ -49,7 +49,7 @@ from PIL import Image as Pillow
 
 from image_catalog.catalog import Catalog
 from image_catalog.errors import CatalogError
-from image_catalog.layout import INCOMING, ORIGINALS, REJECTED
+from image_catalog.layout import CACHE, INCOMING, ORIGINALS, REJECTED, make_cache
 from image_catalog.store import EIGHT_BIT
 from image_catalog.view import assets
 from image_catalog.view.frame import document
@@ -62,8 +62,6 @@ from image_catalog.view.themes import Palette
 MANIFEST = ".export-manifest"
 NOJEKYLL = ".nojekyll"  # tells GitHub Pages to serve the files as they are, without Jekyll
 INDEX = "index.html"
-CACHE = "_cache"
-CACHE_IGNORE = "# Web copies and thumbnails made by exports; they can be made again.\n*\n"
 WEB_COPIED = frozenset({".png"})  # shown full size as a WebP web copy; the rest as they are
 WEB_QUALITY = 85  # a 1.5 MB PNG becomes about 160 KiB
 THUMB_WIDTH = 480  # pixels; cards are at most about 240 CSS pixels wide
@@ -203,8 +201,7 @@ class Export:
     def _cached(self, image: Path, name: str, width: int | None, quality: int) -> Path:
         """The WebP copy of `image` in the cache, made now if it isn't there: upright, and
         at most `width` pixels wide, or full size."""
-        cache = self.root / CACHE
-        cached = cache / name
+        cached = self.root / CACHE / name
         if cached.is_file():
             return cached
         try:
@@ -220,9 +217,7 @@ class Export:
             picture.thumbnail((width, picture.height), Pillow.Resampling.LANCZOS)
         temporary = cached.with_name(cached.name + ".tmp")
         try:
-            if not cache.is_dir():
-                cache.mkdir()
-                (cache / ".gitignore").write_text(CACHE_IGNORE, encoding="utf-8")
+            make_cache(self.root)
             picture.save(temporary, "WEBP", quality=quality)
             os.replace(temporary, cached)
         except OSError as error:

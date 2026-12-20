@@ -32,6 +32,7 @@ from book_companion.core.layout import (
     volume_number,
 )
 from book_companion.core.progress import Progress, parse_progress
+from image_catalog.view.parts import LIVE, View
 from image_catalog.view.scan import (
     Image,
     fields,
@@ -121,6 +122,7 @@ class Library:
     root: Path
     series: list[Series]
     rejected: list[RejectedSeries] | None = None  # None unless the scan was asked for them
+    view: View = LIVE  # how the pages show its pictures; the live viewer's has HDR copies
 
 
 def is_spoiler(volume: Volume, note: Path) -> bool:

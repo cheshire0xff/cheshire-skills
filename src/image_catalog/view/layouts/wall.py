@@ -38,7 +38,7 @@ from image_catalog.view.model import (
     Stream,
     Viewer,
 )
-from image_catalog.view.parts import count, day_label, picture_html
+from image_catalog.view.parts import count, day_label, full_size, picture_html
 
 TILE_SIZES = "(max-width: 700px) 100vw, 40vw"  # how wide a tile is at most, for srcset
 ROW = 5  # how many of a group's items a home page's row shows, at most
@@ -177,7 +177,7 @@ def _viewer(page: Page, viewer: Viewer, chrome: Chrome) -> str:
     trail = page.crumbs[1:]  # the back button stands for the first crumb
     position = f'<span class="position">{escape(viewer.position)}</span>' \
         if viewer.position else ""
-    full = (f'<a class="icon-button" href="{escape(viewer.picture.full)}" '
+    full = (f'<a class="icon-button" href="{escape(full_size(viewer.picture))}" '
             f'aria-label="Open the full-size image">{icon("expand", 19)}</a>'
             if viewer.picture else "")
     tools = (f'<div class="tools">{position}{full}'

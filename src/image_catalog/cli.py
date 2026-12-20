@@ -1,5 +1,5 @@
 """The command-line pieces every catalogue's command shares: the sidecar subcommands check,
-make, import and reject, and the check's report.
+make, import and reject, the hdr command, and the check's report.
 
 A catalogue's command (such as book-library) adds its own `sidecar new`, which fills in
 what that catalogue knows, and its own check. The help texts here name the catalogue's
@@ -13,7 +13,8 @@ import json
 import os
 import sys
 import textwrap
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -22,10 +23,12 @@ from image_catalog.catalog import Catalog
 from image_catalog.console import FORMATTER as FORMATTER
 from image_catalog.console import utf8_streams as utf8_streams
 from image_catalog.errors import CatalogError
+from image_catalog.layout import CACHE
 from image_catalog.make import make
 from image_catalog.rejects import Rejection, reject
-from image_catalog.settings import settings_file
+from image_catalog.settings import INPUT, OUTPUT_FOLDER, load, settings_file
 from image_catalog.sidecars import Tool, as_json, check, import_image
+from image_catalog.view import hdr
 
 type Actions = argparse._SubParsersAction[argparse.ArgumentParser]
 
@@ -246,3 +249,89 @@ def _check_sidecars(args: argparse.Namespace, catalog: Catalog) -> int:
             else:
                 print(f"{shown(result.path)}: can be used")
     return 1 if any(result.problems for result in results) else 0
+
+
+HDR = "hdr"  # the command that makes HDR copies of the images
+
+
+def add_hdr_parser(commands: Actions, program: Program, viewer: str) -> None:
+    """The `hdr` command, for a catalogue whose viewer is the `viewer` command."""
+    catalog = program.catalog
+    settings = settings_file(Path(), catalog).name
+    parser = commands.add_parser(
+        HDR, help=f"make HDR copies of the images for {viewer} to show",
+        description=f"Make an HDR copy of each image in {catalog.content}/, with the tool "
+                    f"that [hdr] in {settings} names, for {viewer} to show on an HDR "
+                    "screen.",
+        epilog=paragraphs(
+            f"{settings} names the tool's command, such as:",
+            f'  [hdr]\n  command = ["sdr-to-hdr", "--folder", "{OUTPUT_FOLDER}", "{INPUT}"]',
+            "It runs once for each image, without a shell: its first word is the program, "
+            f"found on PATH or at its path; {INPUT} becomes the image's full path and "
+            f"{OUTPUT_FOLDER} an empty folder, also inside a longer word. It must write one "
+            "image there, such as an Ultra HDR JPEG, at the image's size, and exit with "
+            "status 0; or write nothing, for an image that needs no copy, such as one that is "
+            f"already HDR. It gets {hdr.TIMEOUT // 60} minutes an image.",
+            f"Copies are kept in {CACHE}/, which its own .gitignore keeps out of Git, named "
+            "after the image's content and the command, so the tool runs again on an image "
+            "only when the image or the command changes. Everything in it can be made again, "
+            "so it can be deleted.",
+            "Only still PNG, JPEG, WebP and AVIF images without transparent pixels get "
+            "copies, and only if their EXIF orientation doesn't turn them; the others are "
+            "skipped.",
+            f"{viewer} shows an image's copy, in a browser that shows HDR, on the image's own "
+            "page and through its Full size links; grids and thumbnails show the stored "
+            "image. Nothing else uses the copies: they are never published.",
+            "It prints a line for each image, except those an earlier run already handled, "
+            "then the counts.",
+            "exit status: 0 if no image failed, 1 if one did, 2 if nothing could be done, "
+            f"such as without [hdr] in {settings}."),
+        formatter_class=FORMATTER)
+    parser.add_argument("folder", type=Path, nargs="?", default=Path("."), metavar=catalog.name,
+                        help=f"the {catalog.name} folder, the one that holds {catalog.content}/ "
+                             "(default: the current folder)")
+
+
+def run_hdr(args: argparse.Namespace, program: Program,
+            images: Callable[[Path], Iterable[Path]]) -> int:
+    """Make the HDR copies of the images that `images` finds in the catalogue's root."""
+    catalog = program.catalog
+    # abspath, not resolve(), as for the check: it keeps mapped drives as given
+    root = Path(os.path.abspath(args.folder))
+    settings = settings_file(root, catalog)
+    try:
+        if not (root / catalog.content).is_dir():
+            raise CatalogError(f"{root} has no {catalog.content}/ folder. Run "
+                               f"{program.command} {HDR} in your {catalog.name} folder, or "
+                               f"pass its path.")
+        found = load(root, catalog).hdr
+        if found is None:
+            raise CatalogError(f"{settings} has no [hdr] command; see {program.command} "
+                               f"{HDR} --help.")
+        tool = hdr.program(found, settings)
+        listed = list(images(root))
+    except CatalogError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    outcomes: Counter[hdr.Outcome] = Counter()
+    failed = 0
+    for image in listed:
+        try:
+            result = hdr.make(root, image, found, tool)
+        except CatalogError as exc:
+            print(f"{shown(image)}: failed: {exc}", flush=True)
+            failed += 1
+            continue
+        outcomes[result.outcome] += 1
+        if result.outcome == hdr.Outcome.MADE:
+            print(f"{shown(image)}: made", flush=True)
+        elif result.outcome == hdr.Outcome.NONE:
+            print(f"{shown(image)}: no copy: the tool made none, as for an image that is "
+                  "already HDR", flush=True)
+        elif result.outcome == hdr.Outcome.SKIPPED:
+            print(f"{shown(image)}: skipped: {result.why}", flush=True)
+    none = outcomes[hdr.Outcome.NONE] + outcomes[hdr.Outcome.NONE_EARLIER]
+    print(f"HDR copies of {len(listed)} images: {outcomes[hdr.Outcome.MADE]} made, "
+          f"{outcomes[hdr.Outcome.MADE_EARLIER]} made earlier, {none} without a copy "
+          f"from the tool, {outcomes[hdr.Outcome.SKIPPED]} skipped, {failed} failed.")
+    return 1 if failed else 0

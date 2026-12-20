@@ -40,7 +40,7 @@ from image_catalog.view.model import (
     Stream,
     Viewer,
 )
-from image_catalog.view.parts import count, picture_html
+from image_catalog.view.parts import count, full_size, picture_html
 
 SHELF = 20  # how many cards a shelf on a home page shows, at most
 HOME_HEIGHT = 260  # pixels: how tall the cards on a home page's shelves are
@@ -300,7 +300,7 @@ def _title(viewer: Viewer) -> str:
                 steps.append(f'<a class="round {css}" href="{escape(link.url)}" '
                              f'aria-label="{name}: {escape(link.label)}">'
                              f'{icon("left" if css == "previous" else "right", 18)}</a>')
-    full = (f'<a class="button primary" href="{escape(viewer.picture.full)}">'
+    full = (f'<a class="button primary" href="{escape(full_size(viewer.picture))}">'
             f'{icon("expand", 16)}Full size</a>' if viewer.picture is not None else "")
     subtitle = f'<p class="lead">{escape(viewer.subtitle)}</p>' if viewer.subtitle else ""
     return (f'<div class="hero-text"><a class="kicker" href="{escape(viewer.eyebrow.url)}">'
