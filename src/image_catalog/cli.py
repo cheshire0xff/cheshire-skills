@@ -85,6 +85,16 @@ def add_sidecar_parser(commands: Actions, program: Program) -> Actions:
     return parser.add_subparsers(dest="action", required=True)
 
 
+def add_tool_arguments(new: argparse.ArgumentParser) -> None:
+    """sidecar new's --codex and --agy, for an image one of them is to make."""
+    tools = new.add_mutually_exclusive_group()
+    tools.add_argument("--codex", dest="tool", action="store_const", const=Tool.CODEX,
+                       help="the image is to be made with Codex; fills in Image model and Cost")
+    tools.add_argument("--agy", dest="tool", action="store_const", const=Tool.AGY,
+                       help="the image is to be made with agy (Antigravity); fills in Image "
+                            "model and Cost")
+
+
 def add_sidecar_commands(actions: Actions, program: Program) -> None:
     """sidecar check, make, import and reject."""
     catalog, command = program.catalog, program.command
@@ -104,9 +114,9 @@ def add_sidecar_commands(actions: Actions, program: Program) -> None:
             "in, or else from the current folder.",
             "--tool also reports what keeps that tool from making the image now. No image may "
             "be imported beside the sidecar yet. For codex, Image model and Cost must say that "
-            "Codex makes it, as sidecar new --codex writes them; for manual (the user, "
-            "through image-tools' manual page), they must not. sidecar make runs this check "
-            "first.",
+            "Codex makes it, as sidecar new --codex writes them, and for agy, that agy makes "
+            "it, as sidecar new --agy writes them; for manual (the user, through image-tools' "
+            "manual page), they must say neither. sidecar make runs this check first.",
             "--json prints, for each sidecar, its problems, its keywords, its prompt word for "
             "word, its reference pictures with their full paths, and its imported image.",
             "exit status: 0 if every sidecar can be used, 1 if one has a problem."),
@@ -122,19 +132,26 @@ def add_sidecar_commands(actions: Actions, program: Program) -> None:
                         help=argparse.SUPPRESS)  # the name before --tool, for older skills
 
     makes = actions.add_parser(
-        SidecarCommand.MAKE, help="make a sidecar's image with Codex or the manual page",
-        description="Make a sidecar's image with Codex, or through a page where the user "
-                    "brings back an image they made, and save it in _incoming/images/.",
+        SidecarCommand.MAKE, help="make a sidecar's image with Codex, agy or the manual page",
+        description="Make a sidecar's image with Codex or agy, or through a page where the "
+                    "user brings back an image they made, and save it in _incoming/images/.",
         epilog=paragraphs(
             f"The sidecar must be in {catalog.an_item}'s pics/ and pass {command} sidecar "
             "check --tool with the same tool. Its prompt is passed on word for word, with its "
-            "reference pictures in order (up to 5 for Codex). The image is saved unchanged in "
-            "_incoming/images/, named after the sidecar: NAME.png, or NAME-take2.png and so "
-            "on if that name is taken, with any extension. It never overwrites a file, and "
-            f"doesn't change the sidecar; import the image with {command} sidecar import.",
+            "reference pictures in order (up to 5 for Codex, 3 for agy). The image is saved "
+            "unchanged in _incoming/images/, named after the sidecar: NAME.png, or "
+            "NAME-take2.png and so on if that name is taken, with any extension. It never "
+            "overwrites a file, and doesn't change the sidecar; import the image with "
+            f"{command} sidecar import.",
             "With codex, Codex's built-in image tool makes it, once, with the user's ChatGPT "
             "login, as image-tools codex does; allow up to 10 minutes. It prints Saved: with "
-            "the image's path and Original: with Codex's own copy.",
+            "the image's path and Original: with Codex's own copy, then whether the image "
+            "tool got the prompt unchanged, going by Codex's log.",
+            "With agy, Antigravity's built-in image tool makes it, once, with the Google "
+            "account the Antigravity CLI is signed in with, as image-tools agy does; allow up "
+            "to 10 minutes. The image keeps its own extension, usually .jpg. It prints Saved: "
+            "with the image's path and Original: with agy's own copy, then whether the image "
+            "tool got the prompt unchanged, going by agy's log.",
             "With manual, it opens a page in the user's browser, where they make the image "
             "with any tool and bring it back, as image-tools manual does; it prints the page's "
             "address and waits until they finish there, up to two hours, so run it in the "
@@ -146,8 +163,8 @@ def add_sidecar_commands(actions: Actions, program: Program) -> None:
         formatter_class=FORMATTER)
     makes.add_argument("sidecar", type=Path, help="the image's .prompt.md file")
     makes.add_argument("--tool", type=Tool, choices=list(Tool), default=Tool.CODEX,
-                       help="codex, or manual for the user to make it through a page in "
-                            "their browser (default: codex)")
+                       help="codex, agy, or manual for the user to make it through a page "
+                            "in their browser (default: codex)")
 
     settings = settings_file(Path(), catalog).name
     imports = actions.add_parser(

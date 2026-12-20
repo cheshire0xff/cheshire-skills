@@ -17,7 +17,7 @@ from book_companion.core import sidecar
 from book_companion.core.errors import BookError
 from book_companion.core.layout import BOOKS, DESCRIPTION_FILE, PICS, PROGRESS_FILE, SLUG
 from book_companion.core.progress import parse_progress
-from image_catalog.sidecars import VERSIONED, set_note, write_new
+from image_catalog.sidecars import VERSIONED, Tool, set_note, write_new
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class NewSidecar:
     depicts: str = ""
     prompt_model: str = "unknown"
     in_set: str | None = None  # "2/5": the second of five images made together
-    codex: bool = False  # the image is to be made with Codex
+    tool: Tool | None = None  # Codex or agy, if one of them is to make the image
     keywords: tuple[sidecar.Keyword, ...] = ()  # the request's keywords, such as skimpy
 
 
@@ -50,7 +50,7 @@ def create(entity: Path, name: str, details: NewSidecar, today: date | None = No
     text = sidecar.template(
         title=details.title.strip(), entity=_entity_name(entity), depicts=details.depicts.strip(),
         progress=sidecar.progress_line(parse_progress(progress_file)), prepared=today,
-        prompt_model=details.prompt_model.strip() or "unknown", codex=details.codex,
+        prompt_model=details.prompt_model.strip() or "unknown", tool=details.tool,
         notes=notes, keywords=details.keywords)
     return write_new(root, entity / PICS, name, text)
 

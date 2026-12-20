@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from image_catalog.sidecars import Tool
+
 type Toc = list[tuple[str, str, Toc]]  # (label, src, children)
 Builder = Callable[..., str]  # fixture: writes a book or series, returns its path
 Capture = pytest.CaptureFixture[str]
@@ -121,14 +123,24 @@ def write(path: Path, text: str) -> Path:
     return path
 
 
+# Image model and Cost, as sidecar new writes them: for an image Codex or agy makes, and
+# otherwise.
+IMAGE_FIELDS = {
+    Tool.CODEX: ("not reported (Codex's built-in image tool)",
+                 "Codex limits or credits of the user's ChatGPT plan; amount not reported"),
+    Tool.AGY: ("not reported (Antigravity's built-in image tool)",
+               "Antigravity limits or AI credits of the user's Google account; amount not "
+               "reported"),
+}
+NOT_SUPPLIED = ("not supplied yet", "not supplied")
+
+
 def sidecar(title: str = "Mira", references: str = "- None.",
-            prompt: str = "> A woman with grey eyes.", codex: bool = False,
+            prompt: str = "> A woman with grey eyes.", tool: Tool | None = None,
             keywords: str = "none") -> str:
-    """A prompt sidecar that book-library sidecar check passes; with `codex`, its image is
-    to be made with Codex."""
-    image = (["not reported (Codex's built-in image tool)",
-              "Codex limits or credits of the user's ChatGPT plan; amount not reported"]
-             if codex else ["not supplied yet", "not supplied"])
+    """A prompt sidecar that book-library sidecar check passes; with `tool` Codex or agy,
+    its image is to be made with that tool."""
+    image = NOT_SUPPLIED if tool is None else IMAGE_FIELDS.get(tool, NOT_SUPPLIED)
     return (f"# Image prompt: {title}\n\n"
             "- Entity: Mira Vale\n"
             "- Depicts: current reading progress\n"
@@ -149,13 +161,11 @@ def sidecar(title: str = "Mira", references: str = "- None.",
 
 def gallery_sidecar(title: str = "Ember wyrm", references: str = "- None.",
                     prompt: str = "> A red dragon asleep on a hoard of glass.",
-                    codex: bool = False, keywords: str = "none",
+                    tool: Tool | None = None, keywords: str = "none",
                     prepared: str = "2026-12-01") -> str:
-    """A gallery prompt sidecar that gallery sidecar check passes; with `codex`, its image
-    is to be made with Codex."""
-    image = (["not reported (Codex's built-in image tool)",
-              "Codex limits or credits of the user's ChatGPT plan; amount not reported"]
-             if codex else ["not supplied yet", "not supplied"])
+    """A gallery prompt sidecar that gallery sidecar check passes; with `tool` Codex or
+    agy, its image is to be made with that tool."""
+    image = NOT_SUPPLIED if tool is None else IMAGE_FIELDS.get(tool, NOT_SUPPLIED)
     return (f"# Image prompt: {title}\n\n"
             f"- Keywords: {keywords}\n"
             f"- Prepared: {prepared}\n"
@@ -200,7 +210,7 @@ def make_library(root: Path) -> Path:
     write(mira / "pics" / "mira-portrait-v01.prompt.md", sidecar())
     write(mira / "pics" / "mira-armored-v01.prompt.md", sidecar(
         "Mira, armored", "1. `books/jane-doe/night-saga/characters/mira-vale/pics/"
-                         "mira-portrait-v01.png`: her face", codex=True))
+                         "mira-portrait-v01.png`: her face", tool=Tool.CODEX))
     write(series / "locations" / "black-tower" / "description.md", "# The Black Tower\n")
 
     lone = make_volume(root / "books" / "jane-doe" / "standalone" / "lone-star", "Lone Star",

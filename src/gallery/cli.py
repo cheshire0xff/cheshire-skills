@@ -32,6 +32,7 @@ from image_catalog.cli import (
     add_hdr_parser,
     add_sidecar_commands,
     add_sidecar_parser,
+    add_tool_arguments,
     paragraphs,
     run_hdr,
     run_sidecar,
@@ -65,9 +66,10 @@ NEW_EPILOG = paragraphs(
     "such as ember-wyrm-portrait-v02.prompt.md, never overwrites a file, and prints its "
     "path. It fills in today's date.",
     'Image model and Cost say "not supplied yet" until the image is made; then the agent '
-    "writes what the user or the tool reports. With --codex, they say what Codex reports, "
-    "which is nothing: gallery sidecar make makes an image with Codex only from a sidecar "
-    "that says so, and with the manual page only from one that doesn't.",
+    "writes what the user or the tool reports. With --codex or --agy, they say what that "
+    "tool reports, which is nothing: gallery sidecar make makes an image with Codex or agy "
+    "only from a sidecar that says so, and with the manual page only from one that says "
+    "neither.",
     'Keywords lists each --keyword given, such as "skimpy", or says "none".',
     "It leaves the sections only an agent can write empty, and gallery sidecar check "
     "reports them until they are filled in.",
@@ -143,8 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     new.add_argument("--set", dest="in_set", metavar="N/M",
                      help="one of several images made together, such as 2/5; adds a line "
                           "about it to Notes")
-    new.add_argument("--codex", action="store_true",
-                     help="the image is to be made with Codex; fills in Image model and Cost")
+    add_tool_arguments(new)
     new.add_argument("--keyword", dest="keywords", action="append", default=[],
                      type=Keyword, choices=list(Keyword),
                      help="a keyword the request used; give it once for each keyword "
@@ -189,7 +190,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _new(args: argparse.Namespace) -> Path:
-    details = NewSidecar(args.title, args.prompt_model, args.in_set, args.codex,
+    details = NewSidecar(args.title, args.prompt_model, args.in_set, args.tool,
                          tuple(args.keywords))
     return create(args.subject, args.name, details)
 

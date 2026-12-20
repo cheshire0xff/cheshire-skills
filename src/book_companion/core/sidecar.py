@@ -18,11 +18,13 @@ from book_companion.core.progress import Progress, Status
 from image_catalog import sidecar as shared
 from image_catalog.catalog import NO_KEYWORDS as NO_KEYWORDS
 from image_catalog.catalog import Catalog
+from image_catalog.sidecar import AGY_FIELDS as AGY_FIELDS
 from image_catalog.sidecar import CODEX_FIELDS as CODEX_FIELDS
 from image_catalog.sidecar import NEW_FIELDS as NEW_FIELDS
 from image_catalog.sidecar import Problem as Problem
 from image_catalog.sidecar import Reference as Reference
 from image_catalog.sidecar import Sidecar as Sidecar
+from image_catalog.sidecar import Tool
 
 
 class Field(StrEnum):
@@ -103,12 +105,12 @@ def keywords_line(keywords: Iterable[Keyword]) -> str:
 
 
 def template(*, title: str, entity: str, depicts: str, progress: str, prepared: date,
-             prompt_model: str, codex: bool, notes: list[str],
+             prompt_model: str, tool: Tool | None, notes: list[str],
              keywords: Iterable[Keyword] = ()) -> str:
     """A new sidecar: the fields the tools know filled in, the agent's sections empty.
-    With `codex`, its image is to be made with Codex."""
+    With `tool` Codex or agy, its image is to be made with that tool."""
     return shared.template(
         LIBRARY, title=title,
         values={Field.ENTITY: entity, Field.DEPICTS: depicts, Field.PROGRESS: progress},
-        prepared=prepared, prompt_model=prompt_model, codex=codex, notes=notes,
+        prepared=prepared, prompt_model=prompt_model, tool=tool, notes=notes,
         keywords=keywords)

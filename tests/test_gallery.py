@@ -18,7 +18,8 @@ from image_catalog import rejects
 from image_catalog.check import Severity, relative
 from image_catalog.errors import CatalogError
 from image_catalog.rejects import Rejection, reject
-from image_catalog.sidecars import check, import_image
+from image_catalog.sidecar import AGY_FIELDS
+from image_catalog.sidecars import Tool, check, import_image
 
 TODAY = date(2026, 12, 18)
 WYRM = "gallery/dragons/ember-wyrm"
@@ -33,7 +34,8 @@ def root(tmp_path: Path) -> Path:
     pics = root / WYRM / "pics"
     write(pics / "ember-wyrm-v01.prompt.md", gallery_sidecar())
     (pics / "ember-wyrm-v01.png").write_bytes(PNG)
-    write(pics / "ember-wyrm-v02.prompt.md", gallery_sidecar("Ember wyrm, awake", codex=True))
+    write(pics / "ember-wyrm-v02.prompt.md",
+          gallery_sidecar("Ember wyrm, awake", tool=Tool.CODEX))
     write(root / "gallery" / "ashen-reach" / "description.md", "# The Ashen Reach\n")
     write(root / "_incoming" / "images" / ".gitkeep", "")
     return root
@@ -61,7 +63,7 @@ def test_new_sidecar_creates_the_subject_and_fills_in_what_it_knows(root: Path) 
 
 
 def test_new_sidecar_for_codex_with_a_keyword_and_a_set(root: Path) -> None:
-    details = NewSidecar("Ember wyrm, flying", "gpt-5", "2/3", codex=True,
+    details = NewSidecar("Ember wyrm, flying", "gpt-5", "2/3", tool=Tool.CODEX,
                          keywords=(Keyword.SKIMPY,))
     text = create(root / WYRM, "ember-wyrm", details, TODAY).read_text(encoding="utf-8")
     assert "- Keywords: skimpy\n" in text and "- Prompt model: gpt-5\n" in text
@@ -106,6 +108,19 @@ def test_the_command_prints_the_new_sidecar(root: Path, capsys: Capture,
     assert out == "gallery/ships/night-heron/pics/night-heron-v01.prompt.md\n"
     code, _, err = run(capsys, "sidecar", "new", "gallery/ships", "night-heron", "--title", "x")
     assert code == 2 and err.startswith("error: ")
+
+
+def test_the_command_writes_a_sidecar_for_agy(root: Path, capsys: Capture,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(root)
+    code, out, _ = run(capsys, "sidecar", "new", WYRM, "ember-wyrm", "--title", "x", "--agy")
+    assert code == 0
+    text = Path(out.strip()).read_text(encoding="utf-8")
+    assert all(f"\n- {name}: {value}\n" in text for name, value in AGY_FIELDS.items())
+    checked = run(capsys, "sidecar", "check", "--tool", "agy", out.strip())[1]
+    assert "leaves '## Prompt' empty" in checked and "makes the image" not in checked
+    with pytest.raises(SystemExit):  # one tool at most
+        main(["sidecar", "new", WYRM, "ember-wyrm", "--title", "x", "--codex", "--agy"])
 
 
 def test_the_book_keywords_are_not_the_gallerys(capsys: Capture) -> None:

@@ -1,6 +1,6 @@
 ---
 name: gallery
-description: "Use when the user wants an image for their gallery: preparing its prompt, making (generating, drawing) it with Codex (optional) or another tool they choose, or opening a page where they bring back an image they made elsewhere; putting an image they already have into the gallery; saving an idea for the gallery to make later; choosing which of several images stay or which is a subject's favorite; describing a world or a recurring character for later images; rejecting an image or learning from rejected ones; or publishing the gallery. Only when the user mentions their gallery: a plain request for an image, such as 'make me a dragon', belongs to image-making:generate-image. Not for images from books in the user's library (book-images), nor for developing the gallery's tools."
+description: "Use when the user wants an image for their gallery: preparing its prompt, making (generating, drawing) it with Codex or agy (optional) or another tool they choose, or opening a page where they bring back an image they made elsewhere; putting an image they already have into the gallery; saving an idea for the gallery to make later; choosing which of several images stay or which is a subject's favorite; describing a world or a recurring character for later images; rejecting an image or learning from rejected ones; or publishing the gallery. Only when the user mentions their gallery: a plain request for an image, such as 'make me a dragon', belongs to image-making:generate-image. Not for images from books in the user's library (book-images), nor for developing the gallery's tools."
 argument-hint: "<what to make, and its collection if you like; a number for that many different images (as in '5 dragons'); 'add' for an image you already have; 'skimpy' for a revealing outfit (adult women only)>"
 ---
 
@@ -37,7 +37,7 @@ A gallery holds images the user makes from their own ideas, grouped into collect
 - **Subjects.** A new image of something already in the gallery goes to that subject, as a new version. A new idea gets a new subject. Name folders with lowercase, hyphen-separated slugs, such as `ember-wyrm`. `gallery sidecar new` creates a missing collection or subject.
 - **Descriptions** are optional. They hold only what the user decided, so that later images match (section 6). A one-off subject doesn't need one.
 - **The commands** are `gallery` (the check, prompt sidecars, `gallery view`, the user's local viewer, and `gallery export`, the static website) and `image-tools`, from the cheshire-skills package. If one isn't found, tell the user. Offer to install the package with `uv tool install git+https://github.com/cheshire0xff/cheshire-skills`, and run that only once they agree. If `gallery` is installed but doesn't know something this skill uses, ask the user to update it the same way. Don't modify the tools.
-- **File safety.** Never overwrite a file. Don't delete images, prompts or descriptions unless the user asks. Never move or delete the user's own files outside the gallery, or Codex's originals. Only the commands write to `_originals/`; don't use it as a source, and don't move, edit or delete its files unless the user asks. Open `_rejected/` only to save a rejected image, or when the user asks about rejected images (section 5).
+- **File safety.** Never overwrite a file. Don't delete images, prompts or descriptions unless the user asks. Never move or delete the user's own files outside the gallery, or Codex's or agy's originals. Only the commands write to `_originals/`; don't use it as a source, and don't move, edit or delete its files unless the user asks. Open `_rejected/` only to save a rejected image, or when the user asks about rejected images (section 5).
 
 **`gallery check`** walks the whole gallery and reports, one line each, what the tools and skills can't use, with its path and what to do about it. Run it after importing or adding an image, or moving files. Resolve or report errors. Mention warnings, and don't rename or move anything because of one without asking. Waiting lines are not problems: images in `_incoming/` and prompts whose images aren't made yet. `gallery check --help` lists every rule.
 
@@ -62,7 +62,7 @@ Don't use an API key, a paid image API or another image service unless the user 
 6. Use the style the user asks for. Otherwise use the world's, if its description gives one; otherwise choose one that suits the idea, and list it under **Creative choices**.
 7. Write a self-contained prompt in plain language, without syntax that only some image generators understand. The image tool knows nothing about the gallery, so describe everything that should be visible, and don't rely on names.
 8. Don't include contradictory requirements. Put first what matters most to the image.
-9. Use reference pictures only if the user chose them or agrees, such as the favorite image of a character to keep its face. They are sent with the prompt. Say in the prompt what each one is for, in the order they are attached, and list them in the sidecar (section 2). They must be in the gallery; if the user wants to attach a picture from elsewhere, ask where to save it first, such as the subject's `pics/refs/`. Codex takes up to 5. Any format the gallery stores works, AVIF included: the commands give Codex and the manual page a PNG copy of an AVIF one, so list the stored image itself, never a converted copy or its original in `_originals/`.
+9. Use reference pictures only if the user chose them or agrees, such as the favorite image of a character to keep its face. They are sent with the prompt. Say in the prompt what each one is for, in the order they are attached, and list them in the sidecar (section 2). They must be in the gallery; if the user wants to attach a picture from elsewhere, ask where to save it first, such as the subject's `pics/refs/`. Codex takes up to 5, and agy up to 3. Any format the gallery stores works, AVIF included: the commands give Codex, agy and the manual page a PNG copy of an AVIF one, so list the stored image itself, never a converted copy or its original in `_originals/`.
 10. **No real people.** Don't base anyone on a real person, and don't use a photo of one as a reference picture.
 
 ### Variety
@@ -92,7 +92,7 @@ Save the prompt in a sidecar in the subject's `pics/`, whoever will make the ima
 gallery sidecar new gallery/<collection>/<subject> <name> --title "<short description>"
 ```
 
-`<name>` is a descriptive name without a version, such as `ember-wyrm-portrait`; the command adds the next version, creates a missing collection or subject folder, fills in the header and prints the path. Add `--prompt-model "<model>"` only if you know it for certain, `--keyword skimpy` if the image is made with that keyword, and `--codex` if you'll make the image with Codex (section 3), not for the manual page. Fill in the sections, then run `gallery sidecar check <sidecar>` and correct what it reports. `--help` explains both.
+`<name>` is a descriptive name without a version, such as `ember-wyrm-portrait`; the command adds the next version, creates a missing collection or subject folder, fills in the header and prints the path. Add `--prompt-model "<model>"` only if you know it for certain, `--keyword skimpy` if the image is made with that keyword, and `--codex` or `--agy` if you'll make the image with Codex or agy (section 3), not for the manual page. Fill in the sections, then run `gallery sidecar check <sidecar>` and correct what it reports. `--help` explains both.
 
 A sidecar looks like this:
 
@@ -126,7 +126,7 @@ A sidecar looks like this:
 
 **Keywords** says `skimpy` if the image is made with it, or `none`. Write it even when the title or **Creative choices** already say so: tools read this field, not the notes.
 
-Write **Prompt model** only when you know for certain which model you are; otherwise `unknown`. **Image model** and **Cost** describe the made image, and you can't see either: `--codex` fills them in for Codex; otherwise write what the user or the tool reports, at import or later. Never guess them.
+Write **Prompt model** only when you know for certain which model you are; otherwise `unknown`. **Image model** and **Cost** describe the made image, and you can't see either: `--codex` and `--agy` fill them in for Codex and agy; otherwise write what the user or the tool reports, at import or later. Never guess them.
 
 The tools never change a sidecar after creating it. Keep it up to date yourself. When the user makes the image, assume they used the prompt unchanged, unless the page reports a changed prompt or they tell you. Then replace the prompt with the final one, or say in **Notes** what they changed; if they can't give the final wording, keep the prompt and say in **Notes** that the final one is unknown.
 
@@ -138,9 +138,10 @@ First load the `image-making:generate-image` skill and follow it. It covers whic
 2. Make the image from the sidecar, with `gallery sidecar make`. Run it from the gallery root:
    - **The manual page:** `gallery sidecar make --tool manual <sidecar>`, in the background, because it waits until the user finishes on the page, for up to two hours. Tell the user the page is open, and give them the address it prints. Then wait for it to finish; don't check on it. Write the image model and cost it reports into the sidecar, or `not supplied`, and record a changed prompt as section 2 says. If the image came from a file, add `- Original image filename: <name>` to **Notes**.
    - **Codex:** `gallery sidecar make <sidecar>`, allowing up to 10 minutes. The sidecar must say that Codex makes the image (`sidecar new --codex`).
+   - **agy:** `gallery sidecar make --tool agy <sidecar>`, allowing up to 10 minutes. The sidecar must say that agy makes the image (`sidecar new --agy`). It saves the image with its own extension, usually `.jpg`.
    - **Another tool:** check the sidecar first, then save the image unchanged in `_incoming/images/`, named after the sidecar with its own extension (`-take2` and so on if the name is taken; never overwrite). Write what the tool reports in **Image model** and **Cost**.
 
-   It makes nothing if the sidecar has a problem, if it's for the other tool, or if it already has an imported image; `gallery sidecar make --help` says what to do about each.
+   It makes nothing if the sidecar has a problem, if it's for another tool, or if it already has an imported image; `gallery sidecar make --help` says what to do about each.
 3. Look at the image and compare it with the prompt and any reference pictures: the subject's look, left and right, hands, and any unwanted text. Give the user its path, and say honestly what matches and what doesn't.
 4. Import it (section 4) once the user says they want it, or straight away if they already asked you to. Choosing it on the manual page counts as wanting it. If they reject it, save it as a rejected image (section 5). Pointing out a flaw or asking for another version doesn't mean they reject it: ask if it's unclear.
 
@@ -152,7 +153,7 @@ Follow "Several images at once" in `image-making:generate-image`, and:
 
 1. **Plan.** Read the subject's descriptions and sidecars once. Keep the subject's look, the style and everything else the user asked for in every image, and vary what they left open. Every image must differ from each of the others in at least three of: setting or moment, outfit, pose, expression, framing, light and colors. For a character's face: if the user has chosen one (in its description, its favorite image, or by saying so), use it in every image; otherwise give each image clearly different facial choices, so they can choose. Never use an image from the set as a reference for another one in it.
 2. **Keywords** apply to every image in the set. If one can't be used for all of them, ask before making any.
-3. **Sidecars.** Give each image its own sidecar, created just before making it, with `sidecar new --codex` and `--set <N>/<M>`, such as `--set 2/5`.
+3. **Sidecars.** Give each image its own sidecar, created just before making it, with `sidecar new --codex` (or `--agy` with agy) and `--set <N>/<M>`, such as `--set 2/5`.
 4. **Choosing.** When you ask which images stay, say that you'll import those and move the others to `_rejected/` with their sidecars, and that the user can add why, such as "keep 2 and 4, 1 has a weird hand". Once they've chosen, import the ones that stay, then reject the others (section 5), instead of deleting them. If the set stopped early and the user doesn't want to continue, delete the sidecars of images that weren't made. If they want to decide later, leave everything where it is.
 
 ## 4. Importing an image

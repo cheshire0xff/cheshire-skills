@@ -31,6 +31,7 @@ from image_catalog.cli import (
     add_hdr_parser,
     add_sidecar_commands,
     add_sidecar_parser,
+    add_tool_arguments,
     run_hdr,
     run_sidecar,
     utf8_streams,
@@ -61,10 +62,10 @@ _incoming/images/, such as valka-portrait-v05.prompt.md, never overwrites a
 file, and prints its path.
 
 Image model and Cost say "not supplied yet" until the image is made; then the
-agent writes what the user or the tool reports. With --codex, they say what
-Codex reports, which is nothing: book-library sidecar make makes an image
-with Codex only from a sidecar that says so, and with the manual page only
-from one that doesn't.
+agent writes what the user or the tool reports. With --codex or --agy, they
+say what that tool reports, which is nothing: book-library sidecar make makes
+an image with Codex or agy only from a sidecar that says so, and with the
+manual page only from one that says neither.
 
 Keywords lists each --keyword given, such as "modern, skimpy", or says "none".
 
@@ -121,8 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     new.add_argument("--set", dest="in_set", metavar="N/M",
                      help="one of several images made together, such as 2/5; adds a line "
                           "about it to Notes")
-    new.add_argument("--codex", action="store_true",
-                     help="the image is to be made with Codex; fills in Image model and Cost")
+    add_tool_arguments(new)
     new.add_argument("--keyword", dest="keywords", action="append", default=[],
                      type=Keyword, choices=list(Keyword),
                      help="a keyword the request used; give it once for each keyword "
@@ -139,7 +139,7 @@ def render(report: Report) -> str:
 
 def _new(args: argparse.Namespace) -> Path:
     details = NewSidecar(args.title, args.depicts, args.prompt_model, args.in_set,
-                         args.codex, tuple(args.keywords))
+                         args.tool, tuple(args.keywords))
     return create(args.entity, args.name, details)
 
 

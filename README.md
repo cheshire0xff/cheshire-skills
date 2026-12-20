@@ -6,7 +6,7 @@ Claude Code plugins, in one marketplace:
 
 | Plugin | What it does |
 | --- | --- |
-| `image-making` | Makes images with Codex and your ChatGPT login, with another tool you choose, or through a page where you bring back an image you made in any generator; and lets you choose from several made at once |
+| `image-making` | Makes images with Codex and your ChatGPT login, with Antigravity (agy) and your Google account, with another tool you choose, or through a page where you bring back an image you made in any generator; lets you choose from several made at once; and shows how much of Codex's and Antigravity's limits is left |
 | `book-companion` | A spoiler-safe companion for your own EPUB library (below). It makes its images with `image-making` |
 | `gallery` | A [gallery](#gallery) of images made from your own ideas, grouped into collections and subjects, each image with its prompt, and a local viewer. It makes its images with `image-making` |
 | `dev` | Everyday development helpers: `/dev:answer-only` answers a question without changing anything, and `filter-fixes` picks which proposed fixes are worth doing |
@@ -34,7 +34,7 @@ A spoiler-safe companion for your own EPUB library, run by an AI agent (Claude C
 | --- | --- |
 | `/book-companion:book-import` | Importing an EPUB from `_incoming/epubs/` |
 | `/book-companion:book-images` | Preparing image prompts, optionally generating the images, and importing them |
-| `/image-making:generate-image` | Making images with Codex or another tool (optional), or through a page where you bring back an image you made; book-images uses it, and it can make other images too |
+| `/image-making:generate-image` | Making images with Codex, Antigravity or another tool (optional), or through a page where you bring back an image you made; book-images uses it, and it can make other images too |
 | `/book-companion:book-companion` | Spoiler-safe questions, entity profiles, reading progress |
 | `/book-companion:book-memory-extraction` | The book memory of a finished book, and condensing it |
 | `/book-companion:book-review` | Your own review of a book you've finished, written from an interview |
@@ -45,7 +45,7 @@ You can also just ask in plain language; the agent picks the skill from its desc
 
 The tools and the library are separate. You install the plugins and the commands once, then work from your library folder.
 
-1. **Prerequisites:** [uv](https://docs.astral.sh/uv/) and [Calibre](https://calibre-ebook.com/) (its `ebook-convert` does the conversion). Both run on Windows, macOS and Linux; on Linux, make sure `ebook-convert` is on your PATH. Optional: [Codex](https://developers.openai.com/codex), signed in with ChatGPT, if you want the agent to generate images with it. Everything else works without it.
+1. **Prerequisites:** [uv](https://docs.astral.sh/uv/) and [Calibre](https://calibre-ebook.com/) (its `ebook-convert` does the conversion). Both run on Windows, macOS and Linux; on Linux, make sure `ebook-convert` is on your PATH. Optional: [Codex](https://developers.openai.com/codex), signed in with ChatGPT, or the [Antigravity CLI](https://antigravity.google/docs/install?tab=cli) (`agy`), signed in with your Google account, if you want the agent to generate images with them. Everything else works without them.
 2. **Install the commands** with the `uv tool install` command at the top: `book-search` (the spoiler-bounded search the skills use for story questions), `book-convert` (EPUB conversion), `book-library` (the library check, and prompt sidecars for images), `book-view` (a local viewer for your notes and images) and `image-tools` (making images).
 3. **Install the skills:** the `book-companion` plugin, with the `/plugin` commands at the top.
 4. **Create your library:** an empty folder with `_incoming/epubs/` and `_incoming/images/` inside. Open that folder in VS Code (or start `claude` in it). The skills treat the current folder as the library. Keeping it in a private git repository is a good way to back it up; never publish it, since it holds your books.
@@ -118,15 +118,17 @@ Then it opens a page in your browser. It shows the prompt and any reference pict
 
 The agent looks at the image and imports it: `book-library sidecar import` copies it to the sidecar's versioned name in the entity's `pics/` folder (or converts it, if the library's settings say so; see [Library settings](#library-settings)), checks the copy, and only then removes it from `_incoming/images/`. The agent records what you filled in, and the original filename if the image came from a file. If an image in `_incoming/images/` isn't named after a sidecar, such as one you saved there earlier, ask the agent to import it: **`/book-companion:book-images Import the new image.`** It matches the filename to a waiting sidecar, and asks if the match isn't clear.
 
-### With Codex (optional)
+### With Codex or Antigravity (optional)
 
 Ask for the image itself, for example: **`/book-companion:book-images Generate a full-body portrait of Valka, based only on what I've read.`**
 
 The agent writes the sidecar, then follows the `image-making:generate-image` skill and runs `book-library sidecar make`, which has Codex's built-in image tool make one image. Codex can come from your PATH or the ChatGPT extension for VS Code. The image is saved unchanged in `_incoming/images/`; have a look, and ask the agent to import it if you like it. To keep a character's face or redraw a picture in another style, tell the agent which existing picture to start from; it is sent to OpenAI with the prompt. It sends exactly the pictures the sidecar lists under **Reference pictures**, and makes nothing if `book-library sidecar check` finds a problem with the sidecar. The sidecar says from the start that Codex makes the image, so nothing needs recording afterwards, and `book-library sidecar import` finds the image by its name.
 
-Each image uses your ChatGPT plan's Codex limits, and may use its credits once those run out. It runs Codex only if Codex is signed in with ChatGPT, removes API keys from Codex's environment, and never retries. The agent makes one image per request unless you ask for more. Codex doesn't report the image model, so the sidecar doesn't name one. Codex also keeps the originals, in `~/.codex/generated_images`.
+Each image uses your ChatGPT plan's Codex limits, and may use its credits once those run out. It runs Codex only if Codex is signed in with ChatGPT, removes API keys from Codex's environment, and never retries. Afterwards it checks in Codex's session log that the image tool got the prompt unchanged, and warns, with the differences, if it didn't. The agent makes one image per request unless you ask for more. Codex doesn't report the image model, so the sidecar doesn't name one. Codex also keeps the originals, in `~/.codex/generated_images`.
 
-To choose from several different images, add a number: **`/book-companion:book-images 5 Valka`**. This works only if the agent can make the images itself, with Codex or another tool, so it checks that first. It never asks you to make several yourself. The agent plans them all first so that they vary, and makes them one by one, each with its own sidecar. If you haven't chosen a character's face yet, the faces vary too, within what the book says. Once you have, every prompt describes that face. No image in the set is used as a reference for another. Keywords apply to all of them. You get one numbered overview picture, and say which ones stay, for example "keep 2 and 4". The agent imports those and saves the others as rejected images.
+To use Antigravity instead, name it: **`/book-companion:book-images Generate a full-body portrait of Valka with agy.`** The agent then runs `book-library sidecar make --tool agy`, which has Antigravity's built-in image tool make one image with the Google account the Antigravity CLI (`agy`) is signed in with. Everything else works as with Codex: it runs agy only if agy is signed in, removes API keys from its environment and never retries, the sidecar says from the start that agy makes the image, and the prompt check reads agy's log. Each image uses that account's Antigravity limits, and its AI credits only if you turned on AI credit overages. It takes up to 3 reference pictures, which are sent to Google, and makes JPGs of about one megapixel. agy keeps the originals too, in `~/.gemini/antigravity-cli/brain/`.
+
+To choose from several different images, add a number: **`/book-companion:book-images 5 Valka`**. This works only if the agent can make the images itself, with Codex, agy or another tool, so it checks that first. It never asks you to make several yourself. The agent plans them all first so that they vary, and makes them one by one, each with its own sidecar. If you haven't chosen a character's face yet, the faces vary too, within what the book says. Once you have, every prompt describes that face. No image in the set is used as a reference for another. Keywords apply to all of them. You get one numbered overview picture, and say which ones stay, for example "keep 2 and 4". The agent imports those and saves the others as rejected images.
 
 For a single image, if you don't have Codex or it isn't signed in with ChatGPT, the agent opens the page for you instead.
 
@@ -211,7 +213,7 @@ With `format = "avif"`, `book-library sidecar import` and `sidecar reject` store
 
 The PNG is kept in `_originals/`, under the stored image's path, such as `_originals/books/<author>/<series>/characters/valka-onderra/pics/valka-portrait-v03.png`, and the command prints where. The first time, `_originals/` gets a `.gitignore`, so the originals stay out of Git; back them up another way if you want to keep them. An unknown setting or a bad value is refused, with the file and the setting named. Writing AVIF needs a Pillow whose wheels include it: 11.3 or later, on any system but Windows on ARM.
 
-AVIF images also work as reference pictures: Codex gets a PNG copy, with the same pixels, and the manual page shows one.
+AVIF images also work as reference pictures: Codex and agy get a PNG copy, with the same pixels, and the manual page shows one.
 
 ### HDR copies
 
@@ -252,7 +254,7 @@ Create your gallery: an empty folder with `gallery/` and `_incoming/images/` ins
 
 Ask for an image *for the gallery*: **`/gallery:gallery Make a dragon asleep on a hoard of glass for my gallery.`** Only requests that mention the gallery go into it. "Make me a dragon" makes an image with `image-making` and saves it in your Pictures folder; if you like it, ask **`/gallery:gallery Put that dragon in the gallery.`** The agent copies it in, and leaves your file where it is. You can also save an idea to make later.
 
-The agent puts the image in the collection you name, or the one that fits best, and says which. Its prompt sidecar keeps your idea apart from the agent's own creative choices, so you can see what came from you. The image is made as for the library: through the page, with Codex, or several at once to choose from, and the `skimpy` keyword works with the same limits (adult women only, never explicit). When you make an image of a recurring character or place your favorite, the agent offers to write its look into the subject's `description.md`, so later images match. A world's `description.md` says how the world looks.
+The agent puts the image in the collection you name, or the one that fits best, and says which. Its prompt sidecar keeps your idea apart from the agent's own creative choices, so you can see what came from you. The image is made as for the library: through the page, with Codex or Antigravity, or several at once to choose from, and the `skimpy` keyword works with the same limits (adult women only, never explicit). When you make an image of a recurring character or place your favorite, the agent offers to write its look into the subject's `description.md`, so later images match. A world's `description.md` says how the world looks.
 
 `gallery view` shows the gallery in your browser, at `http://127.0.0.1:8766/`, in the same layouts, palettes and modes as `book-view`: the newest images, going by the day each prompt was prepared, the collections, each subject's images with their prompts, and a page for each image. `--rejected` adds the rejected images, as in `book-view`. `gallery check` reports what the tools can't use, as `book-library check` does for a library, and a `gallery.toml` works as `library.toml` does, [HDR copies](#hdr-copies) included: `gallery hdr` makes them.
 
@@ -282,8 +284,10 @@ cheshire-skills/
 │   └── gallery/                # a small example gallery
 ├── pyproject.toml, uv.lock     # uv project: the cheshire-skills package, with every command
 ├── src/
-│   ├── image_making/           # the image-tools command: codex (makes an image with Codex), manual and
-│   │                           # manual.html (the page for an image you make) and sheet (the numbered overview)
+│   ├── image_making/           # the image-tools command: codex and agy (make an image with Codex or
+│   │                           # Antigravity, sharing generation and prompt_check), manual and manual.html
+│   │                           # (the page for an image you make), sheet (the numbered overview) and quota
+│   │                           # (how much of the tools' limits is left)
 │   ├── image_catalog/          # what image catalogues share: prompt sidecars; sidecar check, make, import and
 │   │                           # reject; the settings file and storing images as it says; the check's rules
 │   │                           # about images; and view/, the viewer's shell (server, page frame, the four

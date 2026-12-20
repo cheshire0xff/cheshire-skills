@@ -6,6 +6,7 @@ the same pixels. Other images are given as they are.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from PIL import Image
@@ -28,6 +29,19 @@ def png_copy(source: Path, destination: Path) -> None:
                 file.close()
                 destination.unlink(missing_ok=True)
                 raise
+
+
+def numbered_copies(references: list[Path], folder: Path) -> list[Path]:
+    """Copies of the references in `folder`, named reference-1, reference-2 and so on, which
+    keep the original file names and folders out of a request; an AVIF one as a PNG."""
+    copies = [folder / f"reference-{number}{'.png' if needs_png(path) else path.suffix}"
+              for number, path in enumerate(references, start=1)]
+    for source, copy in zip(references, copies, strict=True):
+        if needs_png(source):
+            png_copy(source, copy)
+        else:
+            shutil.copyfile(source, copy)
+    return copies
 
 
 def given_as(references: list[Path], folder: Path) -> list[Path]:

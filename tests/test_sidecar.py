@@ -334,6 +334,16 @@ def test_cli_new_for_codex(library: Path, capsys: Capture) -> None:
     assert {name: fields[name] for name in sidecar.CODEX_FIELDS} == sidecar.CODEX_FIELDS
 
 
+def test_cli_new_for_agy(library: Path, capsys: Capture) -> None:
+    code, out, _ = run(capsys, "sidecar", "new", MIRA, "mira-portrait", "--title", "Mira",
+                       "--agy")
+    assert code == 0
+    fields = sidecar.read(Path(out.strip())).fields
+    assert {name: fields[name] for name in sidecar.AGY_FIELDS} == sidecar.AGY_FIELDS
+    with pytest.raises(SystemExit):  # one tool at most
+        main(["sidecar", "new", MIRA, "mira-portrait", "--title", "Mira", "--agy", "--codex"])
+
+
 def test_cli_check(library: Path, capsys: Capture) -> None:
     broken = write(library / MIRA / "pics" / "mira-broken-v01.prompt.md",
                    sidecar_text().replace("- Prepared: 2026-11-08\n", ""))
@@ -410,6 +420,23 @@ def test_cli_check_manual_needs_a_sidecar_that_doesnt_say_codex(library: Path,
     write(library / ARMORED, text)
     assert run(capsys, "sidecar", "check", "--tool", "manual", ARMORED) == (
         0, f"{ARMORED}: can be used\n", "")
+
+
+def test_cli_check_agy_needs_a_sidecar_that_says_agy(library: Path, capsys: Capture) -> None:
+    code, out, _ = run(capsys, "sidecar", "check", "--tool", "agy", ARMORED)
+    assert code == 1
+    assert out == (f"{ARMORED}:\n  - doesn't say that agy makes the image; if it does, write "
+                   "'- Image model: not reported (Antigravity's built-in image tool)' and "
+                   "'- Cost: Antigravity limits or AI credits of the user's Google account; "
+                   "amount not reported', as sidecar new --agy does.\n")
+    text = (library / ARMORED).read_text(encoding="utf-8")
+    for name, value in sidecar.CODEX_FIELDS.items():
+        text = text.replace(f"- {name}: {value}", f"- {name}: {sidecar.AGY_FIELDS[name]}")
+    write(library / ARMORED, text)
+    assert run(capsys, "sidecar", "check", "--tool", "agy", ARMORED) == (
+        0, f"{ARMORED}: can be used\n", "")
+    assert "says that agy makes the image" in run(capsys, "sidecar", "check", "--tool",
+                                                   "manual", ARMORED)[1]
 
 
 def test_cli_check_refuses_other_files(library: Path, capsys: Capture) -> None:
