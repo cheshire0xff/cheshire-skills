@@ -1,7 +1,8 @@
 """sidecar make: make a sidecar's image with the image-making tools.
 
-With codex (the default), Codex makes the image. With manual, the user makes it with any
-tool, through a page this opens in their browser; it waits until they finish there.
+With codex (the default), Codex makes the image, and with agy, the Antigravity CLI does.
+With manual, the user makes it with any tool, through a page this opens in their browser;
+it waits until they finish there.
 
 The sidecar must pass `check` with that tool. Its prompt is passed on word for word, with
 its reference pictures, in order. The image is saved unchanged in _incoming/images/, named
@@ -18,7 +19,7 @@ from image_catalog.catalog import Catalog
 from image_catalog.errors import CatalogError
 from image_catalog.layout import IMAGE_SUFFIXES, INCOMING, INCOMING_IMAGES, PROMPT_SUFFIX
 from image_catalog.sidecars import SIDECAR_NAMED, Tool, check, located
-from image_making import codex, manual
+from image_making import agy, codex, manual
 
 
 def choose_output(root: Path, path: Path, catalog: Catalog) -> Path:
@@ -55,7 +56,9 @@ def make(path: Path, catalog: Catalog, tool: Tool = Tool.CODEX) -> int:
     prompt = checked.read.prompt
     references = [root / reference.path for reference in checked.read.references]
     if tool == Tool.MANUAL:
-        # Images named after another sidecar, such as one Codex saves while the page is
-        # open, belong to that sidecar, so the page doesn't offer them.
+        # Images named after another sidecar, such as one Codex or agy saves while the page
+        # is open, belong to that sidecar, so the page doesn't offer them.
         return manual.make(prompt, output, references, skip=SIDECAR_NAMED)
+    if tool == Tool.AGY:
+        return agy.make(prompt, output, references)
     return codex.make(prompt, output, references)

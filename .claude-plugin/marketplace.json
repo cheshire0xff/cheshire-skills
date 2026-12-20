@@ -6,7 +6,7 @@
     {
       "name": "image-making",
       "source": "./plugins/image-making",
-      "description": "Make images with Codex, another tool, or a page where you bring back an image you made"
+      "description": "Make images with Codex, Antigravity, another tool, or a page where you bring back an image you made"
     },
     {
       "name": "book-companion",

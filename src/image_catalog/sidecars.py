@@ -14,13 +14,13 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import date
-from enum import StrEnum
 from pathlib import Path
 
 from image_catalog import settings, sidecar
 from image_catalog.catalog import Catalog
 from image_catalog.errors import CatalogError
 from image_catalog.layout import IMAGE_SUFFIXES, INCOMING, INCOMING_IMAGES, PICS, PROMPT_SUFFIX
+from image_catalog.sidecar import Tool as Tool
 from image_catalog.store import store
 
 VERSIONED = re.compile(r"-v\d+$")  # a name that already has a version
@@ -79,11 +79,7 @@ class Checked:
     root: Path
 
 
-class Tool(StrEnum):
-    """What makes an image from a sidecar with sidecar make."""
-
-    CODEX = "codex"
-    MANUAL = "manual"  # the user, through image-tools' manual page
+TOOL_NAMES = {Tool.CODEX: "Codex", Tool.AGY: "agy"}  # as messages name them
 
 
 def check(path: Path, catalog: Catalog, tool: Tool | None = None) -> Checked:
@@ -109,16 +105,21 @@ def check(path: Path, catalog: Catalog, tool: Tool | None = None) -> Checked:
 def _tool_problems(path: Path, read: sidecar.Sidecar, tool: Tool) -> list[sidecar.Problem]:
     """What keeps sidecar make from making the sidecar's image with `tool`."""
     found = []
-    says_codex = [read.fields.get(name) == value
-                  for name, value in sidecar.CODEX_FIELDS.items()]
-    if tool == Tool.CODEX and not all(says_codex):
-        fields = _fields(sidecar.CODEX_FIELDS)
-        found.append(sidecar.Problem(f"doesn't say that Codex makes the image; if it does, "
-                                     f"write {fields}, as sidecar new --codex does."))
-    if tool == Tool.MANUAL and any(says_codex):
+    # For Codex and agy: whether each of the fields that sidecar new writes for the tool
+    # says what it wrote.
+    says = {made_by: [read.fields.get(name) == value for name, value in fields.items()]
+            for made_by, fields in sidecar.TOOL_FIELDS.items()}
+    if tool in says and not all(says[tool]):
+        fields = _fields(sidecar.TOOL_FIELDS[tool])
+        found.append(sidecar.Problem(f"doesn't say that {TOOL_NAMES[tool]} makes the image; "
+                                     f"if it does, write {fields}, as sidecar new --{tool} "
+                                     "does."))
+    if tool == Tool.MANUAL:
         fields = _fields(sidecar.NEW_FIELDS)
-        found.append(sidecar.Problem(f"says that Codex makes the image; if the user makes it "
-                                     f"instead, write {fields}, as sidecar new does."))
+        found += [sidecar.Problem(f"says that {TOOL_NAMES[made_by]} makes the image; if the "
+                                  f"user makes it instead, write {fields}, as sidecar new "
+                                  "does.")
+                  for made_by, matches in says.items() if any(matches)]
     if (imported := imported_image(path)) is not None:
         found.append(sidecar.Problem(f"already has an imported image, {imported.name}; to "
                                      "make another image from the same prompt, make a new "

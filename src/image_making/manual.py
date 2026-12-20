@@ -33,6 +33,7 @@ from typing import Any, BinaryIO
 from urllib.parse import unquote
 
 from image_making import IMAGE_SUFFIXES, IMAGE_TYPES
+from image_making.generation import taken
 from image_making.references import given_as
 
 PAGE = Path(__file__).with_name("manual.html")
@@ -87,12 +88,6 @@ def image_suffix(data: bytes) -> str:
         if data.startswith(signature):
             return suffix
     raise ManualError("that isn't a PNG, JPEG, WebP, AVIF or GIF image")
-
-
-def taken(output: Path) -> Path | None:
-    """A file already using the output's name, with any image extension."""
-    return next((path for suffix in sorted(IMAGE_SUFFIXES)
-                 if (path := output.with_suffix(suffix)).exists()), None)
 
 
 def check_output(output: Path) -> None:

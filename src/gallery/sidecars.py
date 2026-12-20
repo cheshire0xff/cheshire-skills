@@ -17,7 +17,7 @@ from gallery.catalog import CONTENT, GALLERY, Keyword
 from image_catalog.errors import CatalogError
 from image_catalog.layout import PICS, SLUG, slugify
 from image_catalog.sidecar import template
-from image_catalog.sidecars import VERSIONED, set_note, write_new
+from image_catalog.sidecars import VERSIONED, Tool, set_note, write_new
 
 EXAMPLE = f"{CONTENT}/dragons/ember-wyrm"
 
@@ -27,7 +27,7 @@ class NewSidecar:
     title: str
     prompt_model: str = "unknown"
     in_set: str | None = None  # "2/5": the second of five images made together
-    codex: bool = False  # the image is to be made with Codex
+    tool: Tool | None = None  # Codex or agy, if one of them is to make the image
     keywords: tuple[Keyword, ...] = ()  # the request's keywords, such as skimpy
 
 
@@ -70,6 +70,6 @@ def create(subject: Path, name: str, details: NewSidecar, today: date | None = N
     notes = [] if details.in_set is None else [set_note(details.in_set, today)]
     text = template(GALLERY, title=details.title.strip(), values={}, prepared=today,
                     prompt_model=details.prompt_model.strip() or "unknown",
-                    codex=details.codex, notes=notes, keywords=details.keywords)
+                    tool=details.tool, notes=notes, keywords=details.keywords)
     subject.mkdir(parents=True, exist_ok=True)
     return write_new(root, subject / PICS, name, text)

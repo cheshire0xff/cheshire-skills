@@ -1,4 +1,4 @@
-"""book-library sidecar make. Codex and the manual page are never run here."""
+"""book-library sidecar make. Codex, agy and the manual page are never run here."""
 
 import re
 from pathlib import Path
@@ -14,15 +14,16 @@ from helpers import sidecar as sidecar_text
 from image_catalog import make as shared_make
 from image_catalog import sidecars
 from image_catalog.sidecars import Tool
-from image_making import codex, manual
+from image_making import agy, codex, manual
 
 MIRA = Path("books/jane-doe/night-saga/characters/mira-vale/pics")
 ARMORED = MIRA / "mira-armored-v01.prompt.md"  # says that Codex makes the image
-CLOAK = MIRA / "mira-cloak-v01.prompt.md"  # doesn't
+HOODED = MIRA / "mira-hooded-v01.prompt.md"  # says that agy makes the image
+CLOAK = MIRA / "mira-cloak-v01.prompt.md"  # says neither
 PORTRAIT = MIRA / "mira-portrait-v01.png"
 REFERENCES = f"1. `{PORTRAIT.as_posix()}`: her face\n2. `{PORTRAIT.as_posix()}`: her cloak"
 
-Made = tuple[str, Path, list[Path], re.Pattern[str] | None]
+Made = tuple[Tool, str, Path, list[Path], re.Pattern[str] | None]
 
 
 def make(path: Path, tool: Tool = Tool.CODEX) -> int:
@@ -36,9 +37,12 @@ def choose_output(root: Path, path: Path) -> Path:
 
 @pytest.fixture
 def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The synthetic library, which is the current folder, with a sidecar for the page."""
+    """The synthetic library, which is the current folder, with sidecars for agy and the
+    page."""
     root = make_library(tmp_path / "library")
     write(root / CLOAK, sidecar_text("Mira, cloaked", REFERENCES, "> One – “two”.\n>\n> Three."))
+    write(root / HOODED, sidecar_text("Mira, hooded", REFERENCES, "> A hooded woman.",
+                                      tool=Tool.AGY))
     monkeypatch.chdir(root)
     return root
 
@@ -49,29 +53,42 @@ def made(monkeypatch: pytest.MonkeyPatch) -> list[Made]:
     calls: list[Made] = []
 
     def fake_codex(prompt: str, output: Path, references: list[Path]) -> int:
-        calls.append((prompt, output, references, None))
+        calls.append((Tool.CODEX, prompt, output, references, None))
+        return 0
+
+    def fake_agy(prompt: str, output: Path, references: list[Path]) -> int:
+        calls.append((Tool.AGY, prompt, output, references, None))
         return 0
 
     def fake_manual(prompt: str, output: Path, references: list[Path],
                     skip: re.Pattern[str] | None = None) -> int:
-        calls.append((prompt, output, references, skip))
+        calls.append((Tool.MANUAL, prompt, output, references, skip))
         return 0
 
     monkeypatch.setattr(codex, "make", fake_codex)
+    monkeypatch.setattr(agy, "make", fake_agy)
     monkeypatch.setattr(manual, "make", fake_manual)
     return calls
 
 
 def test_codex_gets_the_exact_prompt_and_the_pictures(library: Path, made: list[Made]) -> None:
     assert make(ARMORED) == 0
-    assert made == [("A woman with grey eyes.", library / "_incoming" / "images" /
+    assert made == [(Tool.CODEX, "A woman with grey eyes.", library / "_incoming" / "images" /
                      "mira-armored-v01.png", [library / PORTRAIT], None)]
+
+
+def test_agy_gets_the_exact_prompt_and_the_pictures_in_order(
+        library: Path, made: list[Made]) -> None:
+    assert make(HOODED, Tool.AGY) == 0
+    assert made == [(Tool.AGY, "A hooded woman.", library / "_incoming" / "images" /
+                     "mira-hooded-v01.png", [library / PORTRAIT, library / PORTRAIT], None)]
 
 
 def test_the_page_gets_the_exact_prompt_and_the_pictures_in_order(
         library: Path, made: list[Made]) -> None:
     assert make(CLOAK, Tool.MANUAL) == 0
-    [(prompt, output, references, skip)] = made
+    [(tool, prompt, output, references, skip)] = made
+    assert tool == Tool.MANUAL
     assert prompt == "One – “two”.\n\nThree."
     assert output == library / "_incoming" / "images" / "mira-cloak-v01.png"
     assert references == [library / PORTRAIT, library / PORTRAIT]
@@ -87,7 +104,7 @@ def test_it_works_from_any_folder_with_a_full_path(library: Path, made: list[Mad
                                                    monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(library.parent)
     assert make(library / ARMORED) == 0
-    assert made[0][1] == library / "_incoming" / "images" / "mira-armored-v01.png"
+    assert made[0][2] == library / "_incoming" / "images" / "mira-armored-v01.png"
 
 
 def test_choose_output_numbers_further_takes(library: Path) -> None:
@@ -141,16 +158,31 @@ def test_it_refuses_a_sidecar_whose_image_is_imported(
     assert "already has an imported image, mira-portrait-v01" in error
 
 
+@pytest.mark.parametrize("path", [CLOAK, HOODED])
 def test_codex_needs_a_sidecar_that_says_codex_makes_the_image(
-        library: Path, made: list[Made], capsys: pytest.CaptureFixture[str]) -> None:
-    error = refused(CLOAK, Tool.CODEX, capsys, made)
+        library: Path, made: list[Made], capsys: pytest.CaptureFixture[str],
+        path: Path) -> None:
+    error = refused(path, Tool.CODEX, capsys, made)
     assert "doesn't say that Codex makes the image" in error
-    assert f"'- Cost: {sidecar.CODEX_FIELDS[sidecar.Field.COST]}'" in error
+    assert f"'- Cost: {sidecar.CODEX_FIELDS[sidecar.Field.COST]}', as sidecar new --codex" in error
 
 
-def test_the_page_needs_a_sidecar_that_doesnt_say_codex_makes_the_image(
-        library: Path, made: list[Made], capsys: pytest.CaptureFixture[str]) -> None:
-    assert "says that Codex makes the image" in refused(ARMORED, Tool.MANUAL, capsys, made)
+@pytest.mark.parametrize("path", [CLOAK, ARMORED])
+def test_agy_needs_a_sidecar_that_says_agy_makes_the_image(
+        library: Path, made: list[Made], capsys: pytest.CaptureFixture[str],
+        path: Path) -> None:
+    error = refused(path, Tool.AGY, capsys, made)
+    assert "doesn't say that agy makes the image" in error
+    assert f"'- Cost: {sidecar.AGY_FIELDS[sidecar.Field.COST]}', as sidecar new --agy" in error
+
+
+@pytest.mark.parametrize(("path", "name"), [(ARMORED, "Codex"), (HOODED, "agy")])
+def test_the_page_needs_a_sidecar_that_doesnt_say_a_tool_makes_the_image(
+        library: Path, made: list[Made], capsys: pytest.CaptureFixture[str], path: Path,
+        name: str) -> None:
+    error = refused(path, Tool.MANUAL, capsys, made)
+    assert f"says that {name} makes the image" in error
+    assert error.count("makes the image") == 1
 
 
 def test_it_needs_a_sidecar_in_pics(
@@ -165,13 +197,16 @@ def test_it_needs_a_sidecar_in_pics(
 def test_cli_uses_codex_unless_told_otherwise(library: Path, made: list[Made]) -> None:
     assert main(["sidecar", "make", str(ARMORED)]) == 0
     assert main(["sidecar", "make", "--tool", "manual", str(CLOAK)]) == 0
-    assert [skip is None for *_, skip in made] == [True, False]
+    assert main(["sidecar", "make", "--tool", "agy", str(HOODED)]) == 0
+    assert [tool for tool, *_ in made] == [Tool.CODEX, Tool.MANUAL, Tool.AGY]
 
 
 def test_cli_passes_on_the_tools_exit_status(
         library: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(codex, "make", lambda prompt, output, references: 1)
     assert main(["sidecar", "make", str(ARMORED)]) == 1
+    monkeypatch.setattr(agy, "make", lambda prompt, output, references: 1)
+    assert main(["sidecar", "make", "--tool", "agy", str(HOODED)]) == 1
 
 
 def test_references_come_only_from_the_sidecar(library: Path, made: list[Made]) -> None:

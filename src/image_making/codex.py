@@ -1,13 +1,14 @@
 """image-tools codex: make one image from a prompt with Codex's built-in image tool.
 
-It tells Codex to use the prompt word for word, and saves an exact copy of the image.
+It tells Codex to use the prompt word for word, and saves an exact copy of the image. Then
+it checks in Codex's session log that the image tool got the prompt unchanged; a
+difference is only a warning.
 
 Uses the Codex limits of the signed-in ChatGPT plan, and may use its credits once
 those run out. It never uses an API key and never retries.
 """
 
 import argparse
-import filecmp
 import os
 import shutil
 import subprocess
@@ -17,15 +18,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
-from image_making.references import needs_png, png_copy
+from image_making.generation import (
+    GenerationError,
+    Made,
+    check_references,
+    environment_without,
+    read_prompt,
+    save_copy,
+)
+from image_making.prompt_check import Used, report
+from image_making.references import numbered_copies
 
 CHATGPT_LOGIN = "Logged in using ChatGPT"
-API_KEY_VARIABLES = {"OPENAI_API_KEY", "CODEX_API_KEY"}
+API_KEY_VARIABLES = frozenset({"OPENAI_API_KEY", "CODEX_API_KEY"})
 LOGIN_TIMEOUT_SECONDS = 30
 IMAGE_TIMEOUT_SECONDS = 540
 MAX_REFERENCES = 5  # the most that image_gen can include
+IMAGE_ITEM = "image_gen.generation"  # the kind of session-log item for a generated image
 
 INSTRUCTIONS = """\
 Generate exactly one image with the built-in image_gen tool.
@@ -45,10 +56,6 @@ REFERENCES = """\
 {count}, and leave out referenced_image_paths."""
 
 
-class GenerationError(Exception):
-    """The image couldn't be made or saved."""
-
-
 class Event(BaseModel):
     type: str
     thread_id: UUID | None = None
@@ -60,12 +67,20 @@ class Run:
     last_message: str
 
 
-def read_prompt(prompt_file: Path) -> str:
-    # PowerShell can start a file with a byte order mark, which isn't part of the prompt.
-    prompt = prompt_file.read_text(encoding="utf-8-sig").strip()
-    if not prompt:
-        raise GenerationError(f"{prompt_file} is empty")
-    return prompt
+class _ImageItem(BaseModel):
+    kind: str | None = None
+    revised_prompt: str | None = Field(default=None, alias="revisedPrompt")
+
+
+class _Payload(BaseModel):
+    type: str | None = None
+    item: _ImageItem | None = None
+
+
+class _LogLine(BaseModel):
+    """A line of Codex's session log, with only what the prompt check reads."""
+
+    payload: _Payload | None = None
 
 
 def build_request(prompt: str, reference_count: int) -> str:
@@ -83,14 +98,6 @@ def check_output(output: Path) -> None:
         raise GenerationError(f"{output.parent} isn't a folder")
 
 
-def check_references(references: list[Path]) -> None:
-    if len(references) > MAX_REFERENCES:
-        raise GenerationError(f"there can be at most {MAX_REFERENCES} reference images")
-    for reference in references:
-        if not reference.is_file():
-            raise GenerationError(f"{reference} isn't a file")
-
-
 def find_codex() -> Path:
     """Return Codex from PATH, or from the newest ChatGPT extension for VS Code."""
     on_path = shutil.which("codex")
@@ -106,9 +113,11 @@ def find_codex() -> Path:
 
 def environment() -> dict[str, str]:
     """Return the environment without the API keys that Codex could charge to."""
-    return {
-        name: value for name, value in os.environ.items() if name.upper() not in API_KEY_VARIABLES
-    }
+    return environment_without(API_KEY_VARIABLES)
+
+
+def codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 
 
 def check_login(codex: Path) -> None:
@@ -170,15 +179,7 @@ def run_codex(codex: Path, prompt: str, references: list[Path]) -> Run:
     """
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         folder = Path(name)
-        copies = [
-            folder / f"reference-{number}{'.png' if needs_png(path) else path.suffix}"
-            for number, path in enumerate(references, start=1)
-        ]
-        for source, copy in zip(references, copies, strict=True):
-            if needs_png(source):
-                png_copy(source, copy)
-            else:
-                shutil.copyfile(source, copy)
+        copies = numbered_copies(references, folder)
         last_message = folder / "last-message.txt"
         result = subprocess.run(
             codex_command(codex, folder, last_message, copies),
@@ -209,33 +210,58 @@ def find_image(codex_home: Path, run: Run) -> Path:
     return images[0]
 
 
-def save_copy(source: Path, output: Path) -> None:
-    """Copy the image unchanged, without overwriting anything."""
-    with source.open("rb") as image, output.open("xb") as file:
-        shutil.copyfileobj(image, file)
-    if not filecmp.cmp(source, output, shallow=False):
-        raise GenerationError(f"{output} isn't an exact copy of {source}")
+def used_prompts(codex_home: Path, thread_id: UUID) -> Used:
+    """The prompts Codex's image tool reports using, from the session's log, which Codex
+    writes as sessions/<year>/<month>/<day>/rollout-<time>-<session ID>.jsonl."""
+    sessions = codex_home / "sessions"
+    logs = sorted(sessions.glob(f"*/*/*/rollout-*-{thread_id}.jsonl"))
+    if not logs:
+        return Used([], f"found no log of Codex's session {thread_id} in {sessions}")
+    prompts: list[str] = []
+    try:
+        for log in logs:
+            with log.open(encoding="utf-8", errors="replace") as lines:
+                prompts += [prompt for line in lines if (prompt := _image_prompt(line))]
+    except OSError as error:
+        return Used([], f"Codex's session log can't be read: {error}")
+    if not prompts:
+        return Used([], f"Codex's session log has no prompt from the image tool: {logs[0]}")
+    return Used(prompts)
 
 
-def generate(prompt: str, output: Path, references: list[Path]) -> Path:
-    """Make the image, save a copy, and return the path of Codex's original."""
+def _image_prompt(line: str) -> str | None:
+    """The prompt of a generated image that a line of the session log reports, if any."""
+    if IMAGE_ITEM not in line:  # most lines aren't, and some hold whole images
+        return None
+    try:
+        payload = _LogLine.model_validate_json(line).payload
+    except ValidationError:
+        return None
+    if payload is None or payload.type != "item_completed" or payload.item is None:
+        return None
+    return payload.item.revised_prompt if payload.item.kind == IMAGE_ITEM else None
+
+
+def generate(prompt: str, output: Path, references: list[Path]) -> Made:
+    """Make the image, save a copy, and say what Codex made and which prompts its image
+    tool used."""
     # Find every problem we can before using any of the plan's limits.
     check_output(output)
-    check_references(references)
+    check_references(references, MAX_REFERENCES)
     codex = find_codex()
     check_login(codex)
 
     run = run_codex(codex, prompt, references)
-    codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    original = find_image(codex_home, run)
+    home = codex_home()
+    original = find_image(home, run)
     save_copy(original, output)
-    return original
+    return Made(output, original, used_prompts(home, run.thread_id))
 
 
 def make(prompt: str, output: Path, references: list[Path]) -> int:
     """Make the image, print what happened, and return the exit status."""
     try:
-        original = generate(prompt, output, references)
+        made = generate(prompt, output, references)
     except subprocess.TimeoutExpired:
         print(
             "Codex took too long. It may still have made an image, so check its "
@@ -246,7 +272,7 @@ def make(prompt: str, output: Path, references: list[Path]) -> int:
     except (GenerationError, OSError, ValueError) as error:
         print(f"No image saved: {error}", file=sys.stderr)
         return 1
-    print(f"Saved: {output}\nOriginal: {original}")
+    print(f"Saved: {made.saved}\nOriginal: {made.original}\n{report(prompt, made.used)}")
     return 0
 
 

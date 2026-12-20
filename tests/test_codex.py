@@ -1,5 +1,6 @@
 """image-tools codex. Codex itself is never run here."""
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,7 +10,9 @@ import pytest
 from PIL import Image
 
 from image_making import cli, codex
-from image_making.codex import GenerationError, Run
+from image_making.codex import Run
+from image_making.generation import GenerationError, Made
+from image_making.prompt_check import UNCHANGED, Used
 
 THREAD_ID = UUID("00000000-0000-4000-8000-000000000001")
 
@@ -21,16 +24,18 @@ def prompt_file(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
-def test_read_prompt_keeps_the_exact_text(prompt_file: Path, encoding: str) -> None:
-    prompt_file.write_text("One – “two”.\n\nThree.\n", encoding=encoding)
-    assert codex.read_prompt(prompt_file) == "One – “two”.\n\nThree."
-
-
-def test_read_prompt_refuses_an_empty_file(prompt_file: Path) -> None:
-    prompt_file.write_text(" \n", encoding="utf-8")
-    with pytest.raises(GenerationError, match="is empty"):
-        codex.read_prompt(prompt_file)
+def write_session_log(home: Path, *prompts: str, thread_id: UUID = THREAD_ID) -> Path:
+    """A session log as Codex writes it, with an image from the image tool for each prompt."""
+    folder = home / "sessions" / "2026" / "12" / "19"
+    folder.mkdir(parents=True, exist_ok=True)
+    log = folder / f"rollout-2026-12-19T01-37-30-{thread_id}.jsonl"
+    lines = [{"type": "event_msg", "payload": {"type": "item_completed", "item": {
+        "type": "UserMessage", "content": [{"type": "text", "text": "image_gen.generation"}]}}}]
+    lines += [{"type": "event_msg", "payload": {"type": "item_completed", "item": {
+        "type": "Extension", "kind": "image_gen.generation", "status": "completed",
+        "revisedPrompt": prompt}}} for prompt in prompts]
+    log.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    return log
 
 
 def test_build_request_has_the_exact_prompt() -> None:
@@ -57,14 +62,15 @@ def test_check_output_needs_a_new_png_in_a_folder(tmp_path: Path) -> None:
         codex.check_output(tmp_path / "image.png")
 
 
-def test_check_references_needs_real_files_and_not_too_many(tmp_path: Path) -> None:
-    picture = tmp_path / "picture.png"
-    picture.touch()
-    codex.check_references([picture] * codex.MAX_REFERENCES)
+def test_generate_takes_up_to_five_references(
+    prompt_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail() -> Path:
+        pytest.fail("looked for Codex with too many references")
+
+    monkeypatch.setattr(codex, "find_codex", fail)
     with pytest.raises(GenerationError, match="at most 5"):
-        codex.check_references([picture] * (codex.MAX_REFERENCES + 1))
-    with pytest.raises(GenerationError, match="isn't a file"):
-        codex.check_references([tmp_path / "missing.png"])
+        codex.generate("A portrait.", prompt_file.with_name("image.png"), [prompt_file] * 6)
 
 
 def test_environment_leaves_out_api_keys(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -218,15 +224,19 @@ def test_find_image_needs_exactly_one_and_passes_on_codex_error(
         codex.find_image(tmp_path, Run(THREAD_ID, "usage limit reached"))
 
 
-def test_save_copy_is_exact_and_never_overwrites(tmp_path: Path) -> None:
-    source, output = tmp_path / "source.png", tmp_path / "image.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n")
+def test_used_prompts_come_from_the_sessions_log(tmp_path: Path) -> None:
+    write_session_log(tmp_path, "A portrait.\n</prompt>")
+    write_session_log(tmp_path, "Another session.", thread_id=UUID(int=7))
+    assert codex.used_prompts(tmp_path, THREAD_ID) == Used(["A portrait.\n</prompt>"])
 
-    codex.save_copy(source, output)
-    assert output.read_bytes() == source.read_bytes()
 
-    with pytest.raises(FileExistsError):
-        codex.save_copy(source, output)
+def test_used_prompts_say_why_they_are_missing(tmp_path: Path) -> None:
+    used = codex.used_prompts(tmp_path, THREAD_ID)
+    assert used.prompts == [] and "found no log of Codex's session" in used.problem
+
+    write_session_log(tmp_path)
+    used = codex.used_prompts(tmp_path, THREAD_ID)
+    assert used.prompts == [] and "has no prompt from the image tool" in used.problem
 
 
 def test_generate_saves_an_exact_copy(prompt_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -240,6 +250,7 @@ def test_generate_saves_an_exact_copy(prompt_file: Path, monkeypatch: pytest.Mon
         folder = home / "generated_images" / str(THREAD_ID)
         folder.mkdir(parents=True)
         (folder / "exec-1.png").write_bytes(b"image")
+        write_session_log(home, "A portrait.")
         return Run(THREAD_ID, "done")
 
     monkeypatch.setenv("CODEX_HOME", str(home))
@@ -247,8 +258,27 @@ def test_generate_saves_an_exact_copy(prompt_file: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(codex, "check_login", lambda codex: None)
     monkeypatch.setattr(codex, "run_codex", fake_run)
 
-    original = codex.generate("A portrait.", output, [reference])
-    assert output.read_bytes() == original.read_bytes() == b"image"
+    made = codex.generate("A portrait.", output, [reference])
+    assert made.saved == output
+    assert output.read_bytes() == made.original.read_bytes() == b"image"
+    assert made.used == Used(["A portrait."])
+
+
+@pytest.mark.parametrize(("used", "said"), [
+    (Used(["A portrait."]), UNCHANGED),
+    (Used(["A portrait.\n</prompt>"]), "Warning: the image tool got a different prompt"),
+    (Used([], "found no log"), "Warning: the prompt couldn't be checked: found no log"),
+])
+def test_make_saves_the_image_and_reports_the_prompt_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    used: Used, said: str,
+) -> None:
+    made = Made(tmp_path / "image.png", tmp_path / "original.png", used)
+    monkeypatch.setattr(codex, "generate", lambda prompt, output, references: made)
+    assert codex.make("A portrait.", made.saved, []) == 0
+    printed = capsys.readouterr().out
+    assert printed.startswith(f"Saved: {made.saved}\nOriginal: {made.original}\n")
+    assert said in printed
 
 
 def test_generate_checks_its_files_before_looking_for_codex(

@@ -23,21 +23,38 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from image_catalog.catalog import NO_KEYWORDS, Catalog, Field, Heading
 from image_catalog.errors import CatalogError
 from image_catalog.layout import IMAGE_SUFFIXES
 
+
+class Tool(StrEnum):
+    """What makes an image from a sidecar with sidecar make."""
+
+    CODEX = "codex"
+    AGY = "agy"  # the Antigravity CLI
+    MANUAL = "manual"  # the user, through image-tools' manual page
+
+
 # What a new sidecar says about the image it doesn't have yet. The agent fills these in
 # with what the user or the tool reports, once the image is made.
 NEW_FIELDS: dict[str, str] = {Field.IMAGE_MODEL: "not supplied yet", Field.COST: "not supplied"}
-# What a sidecar says about an image Codex makes, which reports neither. sidecar make
-# makes an image with Codex only from a sidecar that says this.
+# What a sidecar says about an image Codex or agy makes, since neither reports the image
+# model or the cost. sidecar make makes an image with one of them only from a sidecar
+# that says what TOOL_FIELDS gives for it.
 CODEX_FIELDS: dict[str, str] = {
     Field.IMAGE_MODEL: "not reported (Codex's built-in image tool)",
     Field.COST: "Codex limits or credits of the user's ChatGPT plan; amount not reported",
 }
+AGY_FIELDS: dict[str, str] = {
+    Field.IMAGE_MODEL: "not reported (Antigravity's built-in image tool)",
+    Field.COST: "Antigravity limits or AI credits of the user's Google account; amount not "
+                "reported",
+}
+TOOL_FIELDS: dict[Tool, dict[str, str]] = {Tool.CODEX: CODEX_FIELDS, Tool.AGY: AGY_FIELDS}
 
 _HEADING = re.compile(r"^## (.+?)[ \t]*$")
 _FIELD = re.compile(r"^- ([^:]+):[ \t]*(.*)$")
@@ -241,14 +258,14 @@ def keywords_line(keywords: Iterable[str], catalog: Catalog) -> str:
 
 
 def template(catalog: Catalog, *, title: str, values: Mapping[str, str], prepared: date,
-             prompt_model: str, codex: bool, notes: list[str],
+             prompt_model: str, tool: Tool | None, notes: list[str],
              keywords: Iterable[str] = ()) -> str:
     """A new sidecar: the fields the tools know filled in, the agent's sections empty.
-    `values` gives the catalogue's own fields. With `codex`, its image is to be made with
-    Codex."""
+    `values` gives the catalogue's own fields. With `tool` Codex or agy, its image is to
+    be made with that tool."""
+    image = NEW_FIELDS if tool is None else TOOL_FIELDS.get(tool, NEW_FIELDS)
     every: dict[str, str] = {**values, Field.KEYWORDS: keywords_line(keywords, catalog),
-             Field.PREPARED: prepared.isoformat(), Field.PROMPT_MODEL: prompt_model,
-             **(CODEX_FIELDS if codex else NEW_FIELDS)}
+             Field.PREPARED: prepared.isoformat(), Field.PROMPT_MODEL: prompt_model, **image}
     lines = [f"# Image prompt: {title}", ""]
     lines += [f"- {name}: {every[name]}".rstrip() for name in catalog.fields]
     for heading in catalog.headings:
