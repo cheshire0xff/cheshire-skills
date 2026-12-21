@@ -1,6 +1,7 @@
 """image-tools: make one image from a prompt with Codex, with Antigravity (agy) or through a
 page where the user brings back an image they made, show several images in one numbered
-picture, or show how much of the image tools' limits is left."""
+picture, put crops of several pictures side by side, or show how much of the image tools'
+limits is left."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import sys
 from collections.abc import Callable
 from types import ModuleType
 
-from image_making import agy, codex, manual, quota, sheet
+from image_making import agy, codex, crops, manual, quota, sheet
 
 Runner = Callable[[argparse.Namespace, argparse.ArgumentParser], int]
 
@@ -18,6 +19,7 @@ TOOLS: dict[str, tuple[ModuleType, str]] = {
     "agy": (agy, "make one image with Antigravity's built-in image tool"),
     "manual": (manual, "open a page where the user brings back an image they made"),
     "sheet": (sheet, "show several images in one numbered picture"),
+    "crops": (crops, "put crops of several pictures side by side in one picture"),
     "quota": (quota, "show how much of the image tools' limits is left"),
 }
 
