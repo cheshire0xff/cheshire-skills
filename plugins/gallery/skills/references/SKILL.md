@@ -29,7 +29,9 @@ A detail that keeps coming out wrong, such as the eyes, gets its own enlarged cr
 
 ## 4. Model sheets
 
-One per look, named `<subject>-<look>-model-sheet`, with that look's reference picture. Keep the prompt short, since the picture carries the design. It says:
+If the series' own model sheet of a look exists, use it instead of making one: keep a copy in `sheets/` cropped free of text and logos, and name it in that look's section of the description.
+
+Otherwise make one per look, named `<subject>-<look>-model-sheet`, with that look's reference picture. Keep the prompt short, since the picture carries the design. It says:
 
 - "a character model sheet of the woman in the reference picture, wearing <look>, matching her design exactly";
 - the layout: front, three-quarter, side and back full-body views and a larger face close-up, on a plain background, no text;
@@ -46,4 +48,4 @@ Six head-and-shoulders portraits in two rows of three, with slightly different h
 
 ## 6. Later images
 
-The kept model and expression sheets are the subject's reference pictures from then on, as the `gallery` skill says. The pictures in `_references/` are only for making or redoing a sheet.
+The kept model and expression sheets, and official model sheets the description names, are the subject's reference pictures from then on, as the `gallery` skill says. The other pictures in `_references/` are only for making or redoing a sheet.
