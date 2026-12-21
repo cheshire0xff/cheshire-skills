@@ -1,6 +1,6 @@
 ---
 name: references
-description: "Use when the user has a folder of pictures of a character, such as screenshots of a canon one, and wants model sheets or expression sheets made from them for their gallery, or wants such pictures sorted by look. Not for an ordinary gallery image of the character: the gallery skill makes that, with the sheets this skill made as its reference pictures."
+description: "Use when the user has a folder of pictures of a character, such as screenshots of a canon one, and wants model sheets or expression sheets made from them for their gallery, or wants such pictures sorted by look. Not for an ordinary gallery image of the character: the gallery skill makes that, with the sheets this skill made as its reference pictures. Not for the book library: book-images makes sheets of a book's characters from the book."
 argument-hint: "<the character, and where their pictures are>"
 ---
 

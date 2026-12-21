@@ -132,6 +132,12 @@ To choose from several different images, add a number: **`/book-companion:book-i
 
 For a single image, if you don't have Codex or it isn't signed in with ChatGPT, the agent opens the page for you instead.
 
+### Character sheets
+
+A character sheet keeps a character's look from one image to the next, which a description in words can't do reliably. The agent makes one only when you ask, for example to design a character before drawing them: **`/book-companion:book-images 3 Valka sheets`**. Each is a model sheet: the character from the front, three-quarter, side and back, and a larger face, on a plain background without text. The sheets differ only in what the book leaves open, such as the face and the cut and colors of the clothes, so you compare designs rather than poses or backgrounds. Keep one, or two to mix, such as "the face of 1 with the clothes of 3". If you've already chosen a face, ask for one sheet, and the agent makes it from the image that shows that face.
+
+Whatever a sheet shows ends up in every later image, so the agent checks it against the book before you keep it. From then on, it attaches the sheet to images of the character as a reference picture, and an expression sheet with six expressions too, if you ask for one. A character whose look changes later in the story gets a new sheet for that part.
+
 ### Rejected images
 
 Tell the agent which image you don't want, and why if you like, for example: **`/book-companion:book-images Reject the new Valka image, the hand looks wrong.`** It moves the image and its sidecar to `_rejected/` and records the date, your reason, anything it noticed itself and the skill version. The sidecar also stays in `pics/` if another image uses it or you want to use the prompt again. This works for any image in `_incoming/images/` that has a sidecar, but not for imported ones.
