@@ -38,7 +38,7 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "evals.py"]
 mypy_path = ["tests"]
 plugins = ["pydantic.mypy"]
 

@@ -290,6 +290,7 @@ cheshire-skills/
 ├── examples/
 │   ├── library/                # a small example library of invented books
 │   └── gallery/                # a small example gallery
+├── evals.py                    # runs the evals, the cases in each plugin's evals/ (see "Evals")
 ├── pyproject.toml, uv.lock     # uv project: the cheshire-skills package, with every command
 ├── src/
 │   ├── image_making/           # the image-tools command: codex and agy (make an image with Codex or
@@ -348,3 +349,26 @@ Then in a Claude Code session:
 ```
 
 Plugins from a local marketplace load from the working copy itself, so edits to the skills apply after `/reload-plugins` or at the next session. Don't also link the skill folders into `~/.claude/skills/`, or each skill loads twice.
+
+### Evals
+
+The tests check the tools; the evals check the skills. Each one sends Claude a request you might make, and checks what it does: that a request for a dragon picture starts `generate-image`, for example, and the same request for the gallery starts `gallery`. They need Claude Code. After changing a skill, run its plugin's cases once, from this folder:
+
+```shell
+uv run evals.py gallery
+```
+
+Claude doesn't do the same thing every time, so before merging the change, run every case three times:
+
+```shell
+uv run evals.py --full
+```
+
+- **What they cost:** the first command starts one Claude session for each of the plugin's cases, which is one session, and the second three for every case, which is nine. They count against your plan's limits. The command prints the number before it starts, and starts no more sessions once they've cost an average of $0.50 each at list price; one usually costs $0.10 to $0.25. The nine take less than a minute.
+- **Results:** a table with each case's score, from 0 to 1. A score below 1 means that a check failed in at least one run. `eval-results/<time>/report.html` shows which check, and Git ignores that folder.
+- **Fewer cases:** `uv run evals.py --case "picture-*"` runs only the cases with matching names.
+- **Model:** always the one named in `evals.py`, so you can compare scores from different days. `--model` runs another one.
+
+A case is a folder, `plugins/<plugin>/evals/<case>/`, with the request in `prompt.md` and one check in each file in `graders/`. [`claude plugin eval`](https://code.claude.com/docs/en/plugins/plugin-evals) runs each session in an empty temporary folder, with the plugins from this checkout and none of your own settings or installed plugins.
+
+So far, the cases check only which skill starts, not how well it then works. That would take cases that let Claude run commands such as `book-search`, which `claude plugin eval` refuses on Windows outside WSL2. It also means that no case can make an image.
