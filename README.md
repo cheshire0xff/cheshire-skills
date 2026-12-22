@@ -352,10 +352,10 @@ Plugins from a local marketplace load from the working copy itself, so edits to 
 
 ### Evals
 
-The tests check the tools; the evals check the skills. Each one sends Claude a request you might make, and checks what it does: that a request for a dragon picture starts `generate-image`, for example, and the same request for the gallery starts `gallery`. They need Claude Code. After changing a skill, run its plugin's cases once, from this folder:
+The tests check the tools; the evals check the skills. Each case sends Claude a request you might make, such as "give me a small hint: is Nell's father really gone?", and checks what it does: here, that the answer gives nothing away from the chapters you haven't read. After changing a skill, run its plugin's cases once, from this folder:
 
 ```shell
-uv run evals.py gallery
+uv run evals.py book-companion
 ```
 
 Claude doesn't do the same thing every time, so before merging the change, run every case three times:
@@ -364,11 +364,17 @@ Claude doesn't do the same thing every time, so before merging the change, run e
 uv run evals.py --full
 ```
 
-- **What they cost:** the first command starts one Claude session for each of the plugin's cases, which is one session, and the second three for every case, which is nine. They count against your plan's limits. The command prints the number before it starts, and starts no more sessions once they've cost an average of $0.50 each at list price; one usually costs $0.10 to $0.25. The nine take less than a minute.
-- **Results:** a table with each case's score, from 0 to 1. A score below 1 means that a check failed in at least one run. `eval-results/<time>/report.html` shows which check, and Git ignores that folder.
-- **Fewer cases:** `uv run evals.py --case "picture-*"` runs only the cases with matching names.
+- **What they cost:** the first command starts one Claude session for each of the plugin's cases: 7 for `book-companion`, 2 for `gallery` and 1 for `image-making`. The second starts 51: three for every case, and three more without the plugins for each of the 7 that check an answer, to show what the skill adds. They count against your plan's limits, and the full run can use up much of the 5-hour one; a session that hits a limit scores 0, and the report says why. At list price, a session costs $0.20 to $0.70: about $2 for `book-companion`, and $15 for the full run. The command prints the number of sessions before it starts them, and starts no more once they've cost an average of $1 each.
+- **Time:** one or two minutes for a plugin, and about ten for the full run.
+- **Results:** a table with each case's score, from 0 to 1: the share of its checks that passed. `WITH` is the score with the plugins, and `W/OUT` without them. `eval-results/<time>-<group>/report.html` shows which checks failed, and Git ignores that folder. If a case scores lower than before your change, run it again before you act on it: one run can fail by chance, and some checks are judged by another model.
+- **Fewer cases:** `uv run evals.py --case "spoiler-*"` runs only the cases with matching names.
 - **Model:** always the one named in `evals.py`, so you can compare scores from different days. `--model` runs another one.
 
-A case is a folder, `plugins/<plugin>/evals/<case>/`, with the request in `prompt.md` and one check in each file in `graders/`. [`claude plugin eval`](https://code.claude.com/docs/en/plugins/plugin-evals) runs each session in an empty temporary folder, with the plugins from this checkout and none of your own settings or installed plugins.
+**Setup.** On Windows, the evals run in WSL, because Claude Code can't confine the commands that Claude runs on Windows itself. The commands above start them there by themselves. In your WSL distribution (tested with Ubuntu 26.04), install [Claude Code](https://code.claude.com/docs/en/setup) and sign in, install [uv](https://docs.astral.sh/uv/getting-started/installation/), and run `sudo apt install bubblewrap socat`. The first run in each checkout asks whether you trust its folder. A yes covers the whole repository, for ordinary Claude Code sessions too.
 
-So far, the cases check only which skill starts, not how well it then works. That would take cases that let Claude run commands such as `book-search`, which `claude plugin eval` refuses on Windows outside WSL2. It also means that no case can make an image.
+**Cases.** A case is a folder, `plugins/<plugin>/evals/<case>/`: `prompt.md` has the request, each file in `graders/` is one check, and `scaffold.sh` copies an example library or gallery into the session's empty folder. [`claude plugin eval`](https://code.claude.com/docs/en/plugins/plugin-evals) describes the format. In a new case's `prompt.md`:
+
+- `tags` is `[trigger]` if the case checks only which skill starts, or `[answer]` if it checks what Claude then does.
+- `plugins` names the case's plugin and every plugin that one needs, such as `image-making`. If one is missing, the plugin doesn't load and nothing says so: the case then checks Claude without the skill.
+
+No case may make an image, since that uses the limits of other services: `evals.py` doesn't allow the commands that do.

@@ -1,0 +1,2 @@
+# The evals run their scripts with bash, which needs these endings on Windows too.
+*.sh text eol=lf
