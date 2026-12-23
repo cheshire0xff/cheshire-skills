@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
+eval-results/
 
 # The library is the user's own data and never belongs in this repo.
 /books/

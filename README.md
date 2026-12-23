@@ -81,7 +81,7 @@ Examples:
 - `Remind me what this faction is and where it has appeared.`
 - `I'm starting book 2. Remind me how book 1 ended.`
 
-The agent should check the reading checkpoint first, use the book text only through that boundary, and distinguish details stated in the book from inference. Do not rely on external wikis for story lore.
+The agent should check the reading checkpoint first, use the book text only through that boundary, and distinguish details stated in the book from inference. If the book hasn't revealed something by then, it says so and doesn't guess. Do not rely on external wikis for story lore.
 
 For a book you've finished that has a [book memory](#book-memory), the agent starts from the memory. That makes recaps and who-is-who questions quick and cheap. It still checks the details and chapters it cites in the text, and searches the text for the volume you're reading now. It never opens the memory of a book your progress doesn't mark as read.
 
@@ -290,6 +290,7 @@ cheshire-skills/
 ├── examples/
 │   ├── library/                # a small example library of invented books
 │   └── gallery/                # a small example gallery
+├── evals.py                    # runs the evals, the cases in each plugin's evals/ (see "Evals")
 ├── pyproject.toml, uv.lock     # uv project: the cheshire-skills package, with every command
 ├── src/
 │   ├── image_making/           # the image-tools command: codex and agy (make an image with Codex or
@@ -348,3 +349,33 @@ Then in a Claude Code session:
 ```
 
 Plugins from a local marketplace load from the working copy itself, so edits to the skills apply after `/reload-plugins` or at the next session. Don't also link the skill folders into `~/.claude/skills/`, or each skill loads twice.
+
+### Evals
+
+The tests check the tools; the evals check the skills. Each case sends Claude a request you might make, such as "give me a small hint: is Nell's father really gone?", and checks what it does: here, that the answer gives nothing away from the chapters you haven't read. After changing a skill, run its plugin's cases once, from this folder:
+
+```shell
+uv run evals.py book-companion
+```
+
+Claude doesn't do the same thing every time, so before merging the change, run every case three times:
+
+```shell
+uv run evals.py --full
+```
+
+- **What they cost:** the first command starts one Claude session for each of the plugin's cases: 7 for `book-companion`, 2 for `gallery` and 1 for `image-making`. The second starts 51: three for every case, and three more without the plugins for each of the 7 that check an answer, to show what the skill adds. They count against your plan's limits; a session that hits one scores 0, and the report says why. At list price, a session costs $0.20 to $0.70: about $2.30 for `book-companion`, and $14 for the full run. The command prints the number of sessions before it starts them, and starts no more once they've cost an average of $1 each.
+- **Estimate:** add `--estimate` to either command to see what it would use, without starting anything: the sessions, cost and tokens for each case, and the share of your plan's 5-hour and weekly limits. It goes by the medians of the runs in this checkout's `eval-results/`, and says which cases have none. The share comes out too high if something else was using your plan during those runs.
+- **Time:** one or two minutes for a plugin, and about ten for the full run.
+- **Results:** a table with each case's score, from 0 to 1: the share of its checks that passed. `WITH` is the score with the plugins, and `W/OUT` without them. `eval-results/<time>-<group>/report.html` shows which checks failed, and Git ignores that folder. If a case scores lower than before your change, run it again before you act on it: one run can fail by chance, and some checks are judged by another model.
+- **Fewer cases:** `uv run evals.py --case "spoiler-*"` runs only the cases with matching names.
+- **Model and effort:** Claude Opus 5.6 at medium effort, both set in `evals.py`, so you can compare scores from different days. `--model` runs another model.
+
+**Setup.** On Windows, the evals run in WSL, because Claude Code can't confine the commands that Claude runs on Windows itself. The commands above start them there by themselves. In your WSL distribution (tested with Ubuntu 26.04), install [Claude Code](https://code.claude.com/docs/en/setup) and sign in, install [uv](https://docs.astral.sh/uv/getting-started/installation/), and run `sudo apt install bubblewrap socat`. The first run in each checkout asks whether you trust its folder. A yes covers the whole repository, for ordinary Claude Code sessions too.
+
+**Cases.** A case is a folder, `plugins/<plugin>/evals/<case>/`: `prompt.md` has the request, each file in `graders/` is one check, and `scaffold.sh` copies an example library or gallery into the session's empty folder. [`claude plugin eval`](https://code.claude.com/docs/en/plugins/plugin-evals) describes the format. In a new case's `prompt.md`:
+
+- `tags` is `[trigger]` if the case checks only which skill starts, or `[answer]` if it checks what Claude then does.
+- `plugins` names the case's plugin and every plugin that one needs, such as `image-making`. If one is missing, the plugin doesn't load and nothing says so: the case then checks Claude without the skill.
+
+No case may make an image, since that uses the limits of other services: `evals.py` doesn't allow the commands that do.
