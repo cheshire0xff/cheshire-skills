@@ -28,13 +28,14 @@ When the user asks about a character, location, faction, object, event, or setti
 3. Search the relevant text only up to the safe boundary, with `book-search` as described in `spoiler-rules.md`: for what the memory doesn't cover or there is no memory for, such as the volume being read, and to confirm what you cite. For a series, search the series directory so earlier volumes count too.
 4. Read enough surrounding text to understand context. Do not rely on an isolated keyword hit when it could be misleading.
 5. Answer the actual question directly, before any supporting detail. Do not produce a long lore essay unless requested.
-6. Separate the answer into clearly labelled categories when useful:
+6. If the book hasn't answered the question by the checkpoint, say so. You can sum up what the user has already read about it, but don't guess: add no theory they didn't ask for, even one marked as a guess, and don't say where the clues point.
+7. Separate the answer into clearly labelled categories when useful:
    - **Established in the book:** directly supported by accessible text.
-   - **Reasonable inference:** a conclusion supported by that text but not explicitly stated.
+   - **Reasonable inference:** a conclusion supported by that text but not explicitly stated, such as roughly how old someone seems. It's not for questions the story leaves open, such as who did something or why someone keeps a secret: item 6 covers those.
    - **Not established yet:** information not found before the checkpoint.
-7. Cite chapter numbers for substantive claims, compactly. Never fabricate a chapter number or page reference.
-8. If two passages appear inconsistent, mention the discrepancy rather than silently reconciling them.
-9. Do not fill missing visual or worldbuilding details from your own recollection of the book or from outside sources.
+8. Cite chapter numbers for substantive claims, compactly. Never fabricate a chapter number or page reference.
+9. If two passages appear inconsistent, mention the discrepancy rather than silently reconciling them.
+10. Do not fill missing visual or worldbuilding details from your own recollection of the book or from outside sources.
 
 ## 2. Entity profiles
 

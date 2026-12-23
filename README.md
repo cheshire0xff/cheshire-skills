@@ -81,7 +81,7 @@ Examples:
 - `Remind me what this faction is and where it has appeared.`
 - `I'm starting book 2. Remind me how book 1 ended.`
 
-The agent should check the reading checkpoint first, use the book text only through that boundary, and distinguish details stated in the book from inference. Do not rely on external wikis for story lore.
+The agent should check the reading checkpoint first, use the book text only through that boundary, and distinguish details stated in the book from inference. If the book hasn't revealed something by then, it says so and doesn't guess. Do not rely on external wikis for story lore.
 
 For a book you've finished that has a [book memory](#book-memory), the agent starts from the memory. That makes recaps and who-is-who questions quick and cheap. It still checks the details and chapters it cites in the text, and searches the text for the volume you're reading now. It never opens the memory of a book your progress doesn't mark as read.
 
