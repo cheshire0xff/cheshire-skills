@@ -35,10 +35,15 @@
   button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent);
                    font-weight: 600; }
   button:disabled { opacity: 0.5; cursor: default; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, .drop:focus-visible {
+  button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, .drop:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .status { color: var(--muted); font-size: 0.9rem; min-height: 1.4em; }
+  .sites { gap: 8px; margin-top: 12px; font-size: 0.9rem; }
+  .sites span { color: var(--muted); }
+  .sites a { color: var(--text); text-decoration: none; padding: 3px 12px;
+             border: 1px solid var(--line); border-radius: 999px; }
+  .sites a:hover { border-color: var(--accent); }
   .refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
   .ref { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   .ref img, .thumb img { width: 100%; height: 150px; object-fit: contain; background: var(--bg);
@@ -75,6 +80,7 @@
         <button class="primary" id="copy-prompt" type="button">Copy prompt</button>
         <span class="status" id="prompt-status" role="status"></span>
       </div>
+      <div class="row sites" id="sites"><span>Or copy it and open</span></div>
       <pre id="prompt"></pre>
     </section>
 
@@ -187,14 +193,51 @@ function flash(button, text) {
   setTimeout(() => { button.textContent = before; }, 2000);
 }
 
-$("copy-prompt").addEventListener("click", async () => {
+async function copyPrompt() {
   try {
     await navigator.clipboard.writeText(info.prompt);
     $("prompt-status").textContent = "Copied. Paste it into your image generator.";
+    return true;
   } catch (error) {
     $("prompt-status").textContent = "Couldn't copy; select the text below and copy it.";
+    return false;
   }
-});
+}
+
+$("copy-prompt").addEventListener("click", copyPrompt);
+
+// The prompt goes through the clipboard, never into the address: that works on every site,
+// and nothing is sent until the user pastes it.
+const SITES = {
+  "ChatGPT": "https://chatgpt.com/images",
+  "Gemini": "https://gemini.google.com/app",
+  "Grok": "https://grok.com/imagine",
+  "Copilot": "https://copilot.com/",
+  "Bing": "https://www.bing.com/images/create",
+  "Meta AI": "https://www.meta.ai/",
+  "Midjourney": "https://www.midjourney.com/imagine",
+  "Firefly": "https://firefly.adobe.com/",
+  "Ideogram": "https://ideogram.ai/",
+  "Leonardo": "https://app.leonardo.ai/",
+  "Flow": "https://flow.google.com/",
+  "FLUX": "https://flux.bfl.ai/",
+  "Recraft": "https://www.recraft.ai/",
+  "Krea": "https://www.krea.ai/",
+  "Reve": "https://app.reve.com/",
+};
+
+for (const [name, address] of Object.entries(SITES)) {
+  const link = document.createElement("a");
+  link.href = address;
+  link.textContent = name;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.addEventListener("click", async (event) => {
+    event.preventDefault();  // copy first: a page can't copy once another tab has the focus
+    if (await copyPrompt()) window.open(address, "_blank", "noopener,noreferrer");
+  });
+  $("sites").append(link);
+}
 
 function readFile(file) {
   return new Promise((resolve, reject) => {

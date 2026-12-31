@@ -119,6 +119,15 @@ def test_the_page_and_its_prompt_are_served_under_the_token(
     assert get(server, "reference/1") == PNG
 
 
+def test_the_generator_links_only_open_a_site(server: Server) -> None:
+    """The page copies the prompt instead of putting it into the address."""
+    block = re.search(r"const SITES = \{(.*?)\};", get(server, "").decode(), re.DOTALL)
+    assert block is not None
+    sites = re.findall(r'"([^"]+)": "([^"]+)"', block[1])
+    assert "ChatGPT" in dict(sites)
+    assert all(re.fullmatch(r"https://[a-z.]+/[a-z/]*", address) for _, address in sites)
+
+
 @pytest.mark.parametrize("path", ["/", "/wrong-token/info", "/{token}x/info"])
 def test_anything_without_the_token_is_not_found(
     server: Server, session: Session, path: str
